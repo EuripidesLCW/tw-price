@@ -113,6 +113,8 @@ tr.off .to > :not(.keepnote) { opacity: .35; filter: grayscale(1); }
 .vhint { color: var(--muted); font-size: 13px; margin: 0 0 4px; }
 .vcat { font-size: 15px; color: var(--accent); margin: 18px 0 8px; display: flex; gap: 8px; align-items: baseline; }
 .vcat small { color: var(--muted); font-size: 12.5px; font-weight: 400; }
+.vsub { font-size: 13px; color: var(--muted); font-weight: 600; margin: 12px 0 6px; display: flex; gap: 6px; align-items: baseline; }
+.vsub small { font-size: 12px; font-weight: 400; opacity: .8; }
 .vgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 6px; }
 .vt { display: grid; grid-template-columns: 30px minmax(0, 1fr) auto; gap: 8px; align-items: center; text-align: left; font: inherit; color: var(--text); background: var(--panel); border: 1px solid var(--line); border-radius: 9px; padding: 6px 8px; cursor: pointer; transition: border-color .15s, opacity .15s; }
 .vt:hover { border-color: var(--accent); }
@@ -315,7 +317,12 @@ function drawVis() {
   }
   const html = (vCat === '所有' ? cats : [vCat]).map(c => {
     const rows = list.filter(v => v.item.cat === c && pass(v))
-    return rows.length ? `<h3 class="vcat">${esc(c)}<small>${rows.length} 種</small></h3><div class="vgrid">${rows.map(tile).join('')}</div>` : ''
+    if (!rows.length) return ''
+    // 小分類和查價頁一樣：照遊戲的小分組順序，組內照遊戲順序；沒分到組的放最後「其他」（照價格高→低）
+    const gs = D.groups[c] ?? []
+    const parts = [...gs, null].map(g => [g, rows.filter(v => (v.item.group ?? null) === g).sort((a, b) => g ? a.item.ord - b.item.ord : (b.value ?? 0) - (a.value ?? 0))]).filter(([, r]) => r.length)
+    const single = gs.length === 1 && parts.length === 1 && parts[0][0] === gs[0] // 和查價頁一樣，只有一個小分類：不重複顯示小分類標題
+    return `<h3 class="vcat">${esc(c)}<small>${rows.length} 種</small></h3>` + parts.map(([g, r]) => `${single ? '' : `<h4 class="vsub">${esc(g ?? '其他')}<small>${r.length}</small></h4>`}<div class="vgrid">${r.map(tile).join('')}</div>`).join('')
   }).join('')
   $('vbox').innerHTML = html || '<p class="vhint">沒有符合的物品</p>'
 }
