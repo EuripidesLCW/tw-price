@@ -692,7 +692,7 @@ function toPob(text, P) {
     const sp = l.replace(/[\s​-‍﻿]+/g, ''); if (P.lit[sp]) return P.lit[sp]
     const nums = [...sp.matchAll(NUM)].slice(0, 6)
     // 先當作全部數字都是數值；對不上再試「有些數字是固定字」（例如「每 1 點」）
-    for (let m = (1 << nums.length) - 1; m > 0; m--) {
+    for (let m = (1 << nums.length) - 1; m >= 0; m--) { // m＝0：整句照原字查（沒有數字的詞綴也走這裡）
       let k = '', at = 0; const vals = []
       nums.forEach((n, j) => { const v = m >> j & 1; k += sp.slice(at, n.index) + (v ? '#' : n[0]); if (v) vals.push(n[0]); at = n.index + n[0].length })
       const en = P.stats[k + sp.slice(at)]
@@ -701,9 +701,15 @@ function toPob(text, P) {
   }
   const lines = String(text).replace(/\(\s*[+-]?[\d.]+\s*-\s*[+-]?[\d.]+\s*\)/g, '').split(/\r?\n/).map(l => l.trim())
   const out = []
-  let sec = 0, tag = null, rarity = '', secAt = 0, secRaw = true
+  let sec = 0, tag = null, rarity = '', secAt = 0, secRaw = true, skipped = 0
   // 整段都是翻不出來的中文（傳奇物品的描述詩、用法說明）：POB 用不到，整段拿掉
-  const endSec = () => { if (sec > 0 && secRaw && out.length > secAt) out.splice(secAt - 1) }
+  // 其他翻不出來的單行（資料裡沒有英文，例如很新的傳奇專屬詞綴）：拿掉並計數，POB 顯示不了中文，留著只會變成問號
+  const endSec = () => {
+    // 傳奇物品整段都是中文＝描述詩，直接拿掉不計數
+    // ponytail: 傳奇物品若有整段詞綴都沒英文對照，也會被當成描述詩略過；真遇到再改成辨識描述詩的位置
+    if (sec > 0 && secRaw && rarity === '傳奇' && out.length > secAt) return void out.splice(secAt - 1)
+    for (let j = out.length - 1; j >= secAt; j--) if (sec > 0 && CJK.test(out[j])) { out.splice(j, 1); skipped++ }
+  }
   for (let i = 0; i < lines.length; i++) {
     const l = lines[i]
     if (!l) continue
@@ -717,7 +723,7 @@ function toPob(text, P) {
       const ek = REQ[k] ?? P.ui[k]
       if (ek) {
         if (k === '稀有度:') rarity = kv[2]
-        const v = P.ui[kv[2]] ?? kv[2].replace(/\s*[(（][^)）]*[一-鿿][^)）]*[)）]/g, '') // 「(已增幅)」之類的中文註記拿掉
+        const v = P.ui[kv[2]] ?? kv[2].replace(/\s*米$/, ' metres').replace(/\s*[(（][^)）]*[一-鿿][^)）]*[)）]/g, '') // 「(已增幅)」之類的中文註記拿掉
         push((ek + ' ' + v).trim()); continue
       }
     }
@@ -728,28 +734,34 @@ function toPob(text, P) {
       push(rare ?? (base ? P.items[base] ?? base : l)); continue
     }
     if (P.ui[l]) { push(P.ui[l]); continue } // 已汙染、未鑑定、勢力…
+    if (/^[(（].*[一-鿿].*[)）]$/.test(l)) continue // 整行括號的說明文字（例如「（時空鎖鏈為咒術…）」）：POB 不需要
     const sfx = l.match(/\s*[(（](固定|工藝|附魔|破裂)[)）]$/)
     let body = sfx ? l.slice(0, sfx.index) : l
     const t = sfx ? TAG[sfx[1]] : tag
     const note = body.match(/\s*—\s*(\S+)$/); if (note && NOTE[note[1]]) body = body.slice(0, note.index)
     const add = s => s.split('\n').forEach(x => push(x + (note && NOTE[note[1]] ? ` — ${NOTE[note[1]]}` : '') + (t ? ` (${t})` : '')))
-    const two = lines[i + 1] && !sep(lines[i + 1]) && !lines[i + 1].startsWith('{') && stat(body + lines[i + 1]) // 兩行一組的詞綴
-    if (two) { add(two); i++; continue }
-    const one = stat(body)
-    if (one) add(one); else push(l, true)
+    // 多行一組的詞綴（例如「敵人靠近被你詛咒的屍體…」三行、資料裡最長的是七行）：從八行試到單行
+    let hit = null, n = 8
+    for (; n >= 1 && !hit; n--) {
+      const more = lines.slice(i + 1, i + n)
+      if (more.length < n - 1 || more.some(x => !x || sep(x) || x.startsWith('{'))) continue
+      hit = stat(body + more.join(''))
+    }
+    if (hit) { add(hit); i += n; continue } // 迴圈結束時 n 已多減 1，剛好是要多跳過的行數
+    push(l, true)
   }
   endSec()
-  return out.join('\n')
+  return { text: out.join('\n'), skipped }
 }
 async function pobCopy(doc, b) {
   const label = b.textContent
   try {
-    const en = toPob(b.dataset.pob, await loadPob())
-    pobSelf = en // 小程式會看到這次複製，別把它當成新的物品
-    await copyText(doc, en)
-    b.textContent = '已複製 ✓'; b.classList.add('ok')
+    const { text, skipped } = toPob(b.dataset.pob, await loadPob())
+    pobSelf = text // 小程式會看到這次複製，別把它當成新的物品
+    await copyText(doc, text)
+    b.textContent = skipped ? `已複製 ✓（${skipped} 行沒英文，略過）` : '已複製 ✓'; b.classList.add('ok')
   } catch { b.textContent = '載入失敗，再按一次' }
-  setTimeout(() => { b.textContent = label; b.classList.remove('ok') }, 1500)
+  setTimeout(() => { b.textContent = label; b.classList.remove('ok') }, 2500)
 }
 document.addEventListener('click', e => { const b = e.target.closest('[data-pob]'); if (b) pobCopy(document, b) })
 

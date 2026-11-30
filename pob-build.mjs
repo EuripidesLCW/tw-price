@@ -1,5 +1,6 @@
 // 產生 pob-data.js：遊戲複製的中文物品 → 英文（給 Path of Building 貼上用）的對照表
-// 資料來源：Awakened PoE Trade（MIT 授權）的繁中／英文資料，每條詞綴都附同一個英文 ref，可以一一配對
+// 資料來源：Awakened PoE Trade（MIT 授權）的繁中／英文資料（每條詞綴都附同一個英文 ref，可以一一配對），
+// 再用台服／國際服交易網站的詞綴清單（同一個 id 一中一英）補新詞綴
 // 用法：node pob-build.mjs   （遊戲改版、APT 更新資料後再跑一次就好，不用每小時跑）
 import fs from 'node:fs'
 import path from 'node:path'
@@ -27,12 +28,23 @@ const stats = {}, lit = {}
 const ids = s => s.trade?.ids ?? {}
 const rank = s => ids(s).explicit ? 0 : ids(s).implicit ? 1 : 2
 for (const s of flat(nd(zhS)).filter(s => Object.keys(ids(s)).some(k => k !== 'pseudo')).sort((a, b) => rank(a) - rank(b))) {
-  const en = enByRef.get(s.ref); if (!en) continue
+  const en = enByRef.get(s.ref)
   for (const m of s.matchers ?? []) {
-    const e = en.matchers?.find(x => !!x.negate === !!m.negate && x.value === m.value); if (!e) continue
-    if (m.value != null) lit[sp(m.string)] ??= clean(e.string)
-    else stats[key(m.string)] ??= clean(e.string)
+    // 英文那邊配對不到（兩邊歸類不同，例如「暴擊時獲得狂怒球」英文併在「#% 機率…」底下）：ref 本身就是英文原文，直接用
+    const e = en?.matchers?.find(x => !!x.negate === !!m.negate && x.value === m.value)?.string ?? (!m.negate && (m.value == null || !s.ref.includes('#')) ? s.ref : null)
+    if (!e) continue
+    if (m.value != null) lit[sp(m.string)] ??= clean(e)
+    else stats[key(m.string)] ??= clean(e)
   }
+}
+// 第二個來源：台服／國際服交易網站的詞綴清單（同一個 id 一中一英），補 APT 還沒收錄的新詞綴
+const trade = async u => (await (await fetch(u, { headers: { 'user-agent': 'tw-price-build' } })).json()).result.flatMap(g => g.entries)
+const [twT, enT] = await Promise.all([trade('https://pathofexile.tw/api/trade/data/stats'), trade('https://www.pathofexile.com/api/trade/data/stats')])
+const enById = new Map(enT.map(e => [e.id, e.text]))
+let added = 0
+for (const t of twT) {
+  const e = enById.get(t.id); if (!e || t.type === 'pseudo' || t.text.includes('\n') !== e.includes('\n')) continue
+  const k = key(t.text); if (!stats[k]) { stats[k] = clean(e); added++ }
 }
 // 物品名稱：基底、傳奇、寶石……（地圖區域用不到）
 const items = {}
@@ -40,7 +52,21 @@ for (const i of nd(zhI)) if (i.namespace !== 'AREA' && i.refName && i.name !== i
 // 介面字串（稀有度: 、物品等級: 、已汙染…）：同一個 key 兩種語言對照
 const ec = strs(enC), ui = {}
 for (const [k, v] of Object.entries(strs(zhC))) if (ec[k] && v.trim()) ui[v.trim()] = ec[k].trim()
+// APT 沒有的武器屬性
+Object.assign(ui, { '混沌傷害:': 'Chaos Damage:', '武器距離:': 'Weapon Range:' })
 
 const out = `// 由 pob-build.mjs 產生，請勿手改。資料來源：Awakened PoE Trade（MIT 授權）\nwindow.TW_POB = ${JSON.stringify({ stats, lit, items, ui })}\n`
 fs.writeFileSync(path.join(here, 'pob-data.js'), out)
-console.log(`詞綴 ${Object.keys(stats).length}＋固定值 ${Object.keys(lit).length}、物品 ${Object.keys(items).length}、介面 ${Object.keys(ui).length}，${(out.length / 1024 / 1024).toFixed(2)} MB`)
+// 自我檢查：每一條中文詞綴代入數字，用頁面上真正的轉換函式（template.html 的 toPob）跑一次，必須全部翻得出來
+{
+  const html = fs.readFileSync(path.join(here, 'template.html'), 'utf8')
+  const toPob = new Function('return ' + html.slice(html.indexOf('function toPob('), html.indexOf('async function pobCopy')))()
+  const P = { stats, lit, items, ui }, bad = []
+  for (const s of flat(nd(zhS))) for (const m of s.matchers ?? []) {
+    if (!stats[key(m.string)] && !lit[sp(m.string)]) continue // 對照表沒收的（偽屬性等）不算
+    const line = clean(m.string.replace(/#/g, '12'))
+    if (toPob('稀有度: 稀有\n測試\n皮革腰帶\n--------\n' + line, P).skipped) bad.push(line)
+  }
+  console.log(bad.length ? `⚠ 有 ${bad.length} 條翻不出來：\n  ${bad.slice(0, 10).join('\n  ')}` : '自我檢查：全部詞綴都翻得出來 ✓')
+}
+console.log(`詞綴 ${Object.keys(stats).length}（交易網站補 ${added}）＋固定值 ${Object.keys(lit).length}、物品 ${Object.keys(items).length}、介面 ${Object.keys(ui).length}，${(out.length / 1024 / 1024).toFixed(2)} MB`)
