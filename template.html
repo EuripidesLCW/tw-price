@@ -763,8 +763,12 @@ function toPob(text, P) {
     }
     if (sec === 0) { // 名稱：傳奇名、基底名查表；魔法物品的名字含詞綴，只留基底
       const base = P.items[l] ?? (rarity === '魔法' ? Object.keys(P.items).filter(k => l.includes(k)).sort((a, b) => b.length - a.length)[0] : null)
-      // 稀有物品的隨機名字（例如「宿敵 護心符」）沒有英文對照：用下一行的英文基底名代替，POB 只拿它當顯示名稱
-      const rare = !base && CJK.test(l) ? P.items[lines[i + 1]] ?? 'Rare Item' : null
+      // 稀有物品的隨機名字＝前半＋後半兩個詞（例如「宿敵 護心符」→ Foe Heart），查遊戲的字庫；查不到才用下一行的英文基底名代替
+      // 珠寶等的名字中間沒有空格（例如「著迷圓體」）：逐一試拆分點
+      const N = P.names, w = l.replace(/\s+/g, '')
+      let rn = null
+      for (let k = 1; k < w.length && !rn && N; k++) if (N.pre[w.slice(0, k)] && N.suf[w.slice(k)]) rn = `${N.pre[w.slice(0, k)]} ${N.suf[w.slice(k)]}`
+      const rare = !base && CJK.test(l) ? rn ?? P.items[lines[i + 1]] ?? 'Rare Item' : null
       push(rare ?? (base ? P.items[base] ?? base : l)); continue
     }
     if (P.ui[l]) { push(P.ui[l]); continue } // 已汙染、未鑑定、勢力…
