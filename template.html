@@ -250,12 +250,16 @@ html.ov #dlBtn, html.ov .tools-help { display: none; }
 /* 剛從剪貼簿跳過來的那張卡閃一下，不然在清單裡不知道看哪 */
 @keyframes clipflash { from { box-shadow: 0 0 0 2px var(--accent); } to { box-shadow: 0 0 0 2px transparent; } }
 .card.justcopied { animation: clipflash 1.2s ease-out; }
+/* 網站版本標籤（主頁、過濾器頁共用） */
+.ver { display: inline-flex; align-items: center; vertical-align: middle; margin-left: 10px; font-size: 12px; font-weight: 500; letter-spacing: 0; color: var(--muted); white-space: nowrap; }
+.ver.ok { color: var(--dn); }
+.ver button { font: inherit; font-weight: 700; color: var(--accent); background: var(--accent-soft); border: 1px solid var(--accent); border-radius: 6px; padding: 3px 8px; cursor: pointer; }
 </style>
 </head>
 <body>
 <div class="wrap">
   <header>
-    <h1>台服通貨價格<small id="league"></small></h1>
+    <h1>台服通貨價格<small id="league"></small><span class="ver" id="ver"></span></h1>
     <div class="rate"><span id="rate"></span><button class="theme" id="theme" type="button" role="switch"><span class="knob"></span><span class="ic sun"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2" fill="currentColor" stroke="none"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"/></svg></span><span class="ic moon"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M20.5 14.6A8.5 8.5 0 0 1 9.4 3.5a.6.6 0 0 0-.8-.7A9.5 9.5 0 1 0 21.2 15.4a.6.6 0 0 0-.7-.8z"/></svg></span></button></div>
     <div class="stamp" id="stamp"></div>
     <div class="meta" id="meta"></div>
@@ -671,7 +675,7 @@ const pobBtn = text => POB_RE.test(text) ? `<button type="button" class="cp pob"
 let pobLoad = null, pobSelf = ''
 const loadPob = () => pobLoad ??= new Promise((ok, no) => {
   const s = document.createElement('script')
-  s.src = (LIVE ? 'https://euripideslcw.github.io/tw-price/' : '') + 'pob-data.js' // 小程式只轉送首頁和 data.js，直接向網站拿
+  s.src = (LIVE ? 'https://euripideslcw.github.io/tw-price/' : '') + 'pob-data.js?v=__VER__' // 小程式只轉送首頁和 data.js，直接向網站拿
   s.onload = () => window.TW_POB ? ok(window.TW_POB) : no()
   s.onerror = () => { pobLoad = null; no() } // 下次按再試
   document.head.append(s)
@@ -906,6 +910,28 @@ if (LIVE) {
 <script>
 // 右下角「回到頂端」：往下捲超過一個畫面才出現
 (() => { const b = document.getElementById('totop'); addEventListener('scroll', () => b.classList.toggle('show', scrollY > innerHeight), { passive: true }); b.onclick = () => scrollTo({ top: 0, behavior: 'smooth' }) })()
+</script>
+<script>
+// 網站版本：部署時把 __VER__／__VERT__ 換成版本號與更新時間（.github/workflows/update.yml）。
+// 打開時、之後每 5 分鐘去網站問 version.json：一樣就顯示「✓ 最新版」，不一樣就顯示更新按鈕。
+// 更新按鈕在網址加上 ?v=新版本，避開瀏覽器／GitHub Pages 約 10 分鐘的快取。主頁、過濾器頁共用同一段（改一處兩邊都要改）。
+;(() => {
+  const V = '__VER__', T = +'__VERT__', el = document.getElementById('ver')
+  if (!el || V.startsWith('__')) return // 本機開發沒有版本號
+  const md = t => { const d = new Date(t * 1000), p = n => String(n).padStart(2, '0'); return `${d.getMonth() + 1}/${d.getDate()} ${p(d.getHours())}:${p(d.getMinutes())}` }
+  const url = (/^(127\.0\.0\.1|localhost)$/.test(location.hostname) ? 'https://euripideslcw.github.io/tw-price/' : '') + 'version.json' // 小程式只轉送首頁，直接問網站
+  const paint = (cls, html, title) => { el.className = 'ver' + (cls ? ' ' + cls : ''); el.innerHTML = html; el.title = title }
+  paint('', `版本 ${md(T)}`, '這一頁的網站版本（更新時間）')
+  const check = async () => {
+    try {
+      const j = await (await fetch(url + '?t=' + Date.now(), { cache: 'no-store' })).json()
+      if (j.v === V || j.t <= T) return paint('ok', `✓ 最新版 ${md(T)}`, '目前看的就是網站最新版本')
+      paint('new', `<button type="button">有新版本（${md(j.t)}），按這裡更新</button>`, `目前這一頁是 ${md(T)} 的版本`)
+      el.querySelector('button').onclick = () => { const u = new URL(location.href); u.searchParams.set('v', j.v); location.replace(u) }
+    } catch {} // 連不上就維持顯示版本時間
+  }
+  check(); setInterval(check, 5 * 60e3)
+})()
 </script>
 </body>
 </html>

@@ -152,12 +152,16 @@ tr.off .to > :not(.keepnote) { opacity: .35; filter: grayscale(1); }
 .vt.mod { opacity: 1; border-color: var(--accent); border-style: solid; box-shadow: inset 3px 0 0 var(--accent); }
 .vt.mod .vn small::after { content: " · 已自訂"; color: var(--accent); }
 .why { font-size: 12px; color: var(--muted); opacity: .85; margin-top: 4px; }
+/* 網站版本標籤（主頁、過濾器頁共用） */
+.ver { display: inline-flex; align-items: center; vertical-align: middle; margin-left: 10px; font-size: 12px; font-weight: 500; letter-spacing: 0; color: var(--muted); white-space: nowrap; }
+.ver.ok { color: var(--dn); }
+.ver button { font: inherit; font-weight: 700; color: var(--accent); background: var(--accent-soft); border: 1px solid var(--accent); border-radius: 6px; padding: 3px 8px; cursor: pointer; }
 </style>
 </head>
 <body>
 <main>
   <a class="back" href="./">← 回台服通貨價格</a>
-  <h1>台服價格過濾器</h1>
+  <h1>台服價格過濾器<span class="ver" id="ver"></span></h1>
   <p class="lead">依台服成交價，調整你過濾器裡分級不準的物品，其他照原作者。<br>檔案只在你的瀏覽器處理，不會上傳。</p>
   <ol class="steps">
     <li><b>選檔案</b><br>文件 › My Games › Path of Exile 裡的 <code>.filter</code><br>訂閱的過濾器在裡面的 OnlineFilters 資料夾</li>
@@ -186,7 +190,7 @@ tr.off .to > :not(.keepnote) { opacity: .35; filter: grayscale(1); }
 </main>
 <button type="button" class="top" id="top" aria-label="回到頁面最上面">▲<br>頂端</button>
 <script src="data.js"></script>
-<script src="filter.js"></script>
+<script src="filter.js?v=__VER__"></script>
 <script>
 const $ = id => document.getElementById(id)
 let D = window.TW_DATA
@@ -396,6 +400,28 @@ if (PICK) drop.onclick = async e => {
   e.preventDefault()
   try { const [h] = await showOpenFilePicker(); load(await h.getFile(), h) } catch {}
 }
+</script>
+<script>
+// 網站版本：部署時把 __VER__／__VERT__ 換成版本號與更新時間（.github/workflows/update.yml）。
+// 打開時、之後每 5 分鐘去網站問 version.json：一樣就顯示「✓ 最新版」，不一樣就顯示更新按鈕。
+// 更新按鈕在網址加上 ?v=新版本，避開瀏覽器／GitHub Pages 約 10 分鐘的快取。主頁、過濾器頁共用同一段（改一處兩邊都要改）。
+;(() => {
+  const V = '__VER__', T = +'__VERT__', el = document.getElementById('ver')
+  if (!el || V.startsWith('__')) return // 本機開發沒有版本號
+  const md = t => { const d = new Date(t * 1000), p = n => String(n).padStart(2, '0'); return `${d.getMonth() + 1}/${d.getDate()} ${p(d.getHours())}:${p(d.getMinutes())}` }
+  const url = (/^(127\.0\.0\.1|localhost)$/.test(location.hostname) ? 'https://euripideslcw.github.io/tw-price/' : '') + 'version.json' // 小程式只轉送首頁，直接問網站
+  const paint = (cls, html, title) => { el.className = 'ver' + (cls ? ' ' + cls : ''); el.innerHTML = html; el.title = title }
+  paint('', `版本 ${md(T)}`, '這一頁的網站版本（更新時間）')
+  const check = async () => {
+    try {
+      const j = await (await fetch(url + '?t=' + Date.now(), { cache: 'no-store' })).json()
+      if (j.v === V || j.t <= T) return paint('ok', `✓ 最新版 ${md(T)}`, '目前看的就是網站最新版本')
+      paint('new', `<button type="button">有新版本（${md(j.t)}），按這裡更新</button>`, `目前這一頁是 ${md(T)} 的版本`)
+      el.querySelector('button').onclick = () => { const u = new URL(location.href); u.searchParams.set('v', j.v); location.replace(u) }
+    } catch {} // 連不上就維持顯示版本時間
+  }
+  check(); setInterval(check, 5 * 60e3)
+})()
 </script>
 </body>
 </html>
