@@ -15,18 +15,23 @@ const strs = t => Object.fromEntries([...t.matchAll(/^\s*([A-Z_0-9]+):\s*(['"])(
 const [zhS, enS, zhI, enI, zhC, enC] = await Promise.all(['cmn-Hant/stats.ndjson', 'en/stats.ndjson', 'cmn-Hant/items.ndjson', 'en/items.ndjson',
   'cmn-Hant/client_strings.js', 'en/client_strings.js'].map(get))
 
-// 詞綴：key＝中文去空白、數字換成 #；值＝英文模板。有固定數值的（例如「1 個附加的天賦…」）另外存原字
-const key = s => s.replace(/\s+/g, '').replace(/[+-]?#/g, '#')
-const enByRef = new Map(nd(enS).map(s => [s.ref, s]))
+// 詞綴：key＝中文去空白（含零寬空白）、數字換成 #；值＝英文模板。有固定數值的（例如「1 個附加的天賦…」）另外存原字
+const sp = s => s.replace(/[\s​-‍﻿]+/g, '')
+const key = s => sp(s).replace(/[+-]?#/g, '#')
+const clean = s => s.replace(/[​-‍﻿]/g, '').trim()
+// 「同一句話在不同裝備上意思不同」的詞綴（例如護甲上的能量護盾是本地屬性）包成 resolve 一組，要拆開讀
+const flat = list => list.flatMap(s => s.stats ?? [s])
+const enByRef = new Map(flat(nd(enS)).map(s => [s.ref, s]))
 const stats = {}, lit = {}
-// 同一句中文對到多條英文時（偽屬性「total」、只在固定詞綴出現的版本…），優先用一般隨機詞綴那條
-const rank = s => s.trade?.ids?.explicit ? 0 : s.trade?.ids?.implicit ? 1 : 2
-for (const s of nd(zhS).sort((a, b) => rank(a) - rank(b))) {
+// 偽屬性（「total」合計）是查價工具自己算的，遊戲文字不會出現，不收；同一句中文對到多條時優先用一般隨機詞綴那條
+const ids = s => s.trade?.ids ?? {}
+const rank = s => ids(s).explicit ? 0 : ids(s).implicit ? 1 : 2
+for (const s of flat(nd(zhS)).filter(s => Object.keys(ids(s)).some(k => k !== 'pseudo')).sort((a, b) => rank(a) - rank(b))) {
   const en = enByRef.get(s.ref); if (!en) continue
   for (const m of s.matchers ?? []) {
     const e = en.matchers?.find(x => !!x.negate === !!m.negate && x.value === m.value); if (!e) continue
-    if (m.value != null) lit[m.string.replace(/\s+/g, '')] ??= e.string
-    else stats[key(m.string)] ??= e.string
+    if (m.value != null) lit[sp(m.string)] ??= clean(e.string)
+    else stats[key(m.string)] ??= clean(e.string)
   }
 }
 // 物品名稱：基底、傳奇、寶石……（地圖區域用不到）

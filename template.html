@@ -677,29 +677,35 @@ const loadPob = () => pobLoad ??= new Promise((ok, no) => {
   document.head.append(s)
 })
 function toPob(text, P) {
-  const NUM = /[+-]?\d+(?:\.\d+)?/g
+  const NUM = /[+-]?\d+(?:\.\d+)?/g, CJK = /[一-鿿]/
   const REQ = { '需求:': 'Requirements:', '力量:': 'Str:', '敏捷:': 'Dex:', '智慧:': 'Int:' }
   const TAG = { 固定: 'implicit', 工藝: 'crafted', 附魔: 'enchant', 破裂: 'fractured' }
+  const NOTE = { 無法使用的值: 'Unscalable Value' } // 詞綴後面「 — 註記」
   const sep = l => /^-{3,}$/.test(l)
+  // 英文模板的「+#」遇到本身就帶正負號的數值，不要變成「++40」
+  const fill = (en, vals) => en.replace(/\+?#/g, m => { const v = vals.shift() ?? '#'; return m === '+#' && /^[+-]/.test(v) ? v : m.replace('#', v) })
   const stat = l => {
-    const sp = l.replace(/\s+/g, ''); if (P.lit[sp]) return P.lit[sp]
+    const sp = l.replace(/[\s​-‍﻿]+/g, ''); if (P.lit[sp]) return P.lit[sp]
     const nums = [...sp.matchAll(NUM)].slice(0, 6)
     // 先當作全部數字都是數值；對不上再試「有些數字是固定字」（例如「每 1 點」）
     for (let m = (1 << nums.length) - 1; m > 0; m--) {
       let k = '', at = 0; const vals = []
       nums.forEach((n, j) => { const v = m >> j & 1; k += sp.slice(at, n.index) + (v ? '#' : n[0]); if (v) vals.push(n[0]); at = n.index + n[0].length })
       const en = P.stats[k + sp.slice(at)]
-      if (en) return en.replace(/#/g, () => vals.shift() ?? '#')
+      if (en) return fill(en, vals)
     }
   }
   const lines = String(text).replace(/\(\s*[+-]?[\d.]+\s*-\s*[+-]?[\d.]+\s*\)/g, '').split(/\r?\n/).map(l => l.trim())
   const out = []
-  let sec = 0, tag = null, rarity = ''
+  let sec = 0, tag = null, rarity = '', secAt = 0, secRaw = true
+  // 整段都是翻不出來的中文（傳奇物品的描述詩、用法說明）：POB 用不到，整段拿掉
+  const endSec = () => { if (sec > 0 && secRaw && out.length > secAt) out.splice(secAt - 1) }
   for (let i = 0; i < lines.length; i++) {
     const l = lines[i]
     if (!l) continue
-    if (sep(l)) { out.push('--------'); sec++; tag = null; continue }
+    if (sep(l)) { endSec(); out.push('--------'); sec++; tag = null; secAt = out.length; secRaw = true; continue }
     if (l.startsWith('{')) { tag = Object.entries(TAG).find(([z]) => l.includes(z))?.[1] ?? null; continue } // 進階複製的詞綴說明行
+    const push = (s, raw = false) => { out.push(s); if (!raw || !CJK.test(s)) secRaw = false }
     const kv = l.match(/^([^:：]{1,12})[:：]\s*(.*)$/)
     if (kv) {
       const k = kv[1] + ':'
@@ -708,24 +714,27 @@ function toPob(text, P) {
       if (ek) {
         if (k === '稀有度:') rarity = kv[2]
         const v = P.ui[kv[2]] ?? kv[2].replace(/\s*[(（][^)）]*[一-鿿][^)）]*[)）]/g, '') // 「(已增幅)」之類的中文註記拿掉
-        out.push((ek + ' ' + v).trim()); continue
+        push((ek + ' ' + v).trim()); continue
       }
     }
     if (sec === 0) { // 名稱：傳奇名、基底名查表；魔法物品的名字含詞綴，只留基底
       const base = P.items[l] ?? (rarity === '魔法' ? Object.keys(P.items).filter(k => l.includes(k)).sort((a, b) => b.length - a.length)[0] : null)
       // 稀有物品的隨機名字（例如「宿敵 護心符」）沒有英文對照：用下一行的英文基底名代替，POB 只拿它當顯示名稱
-      const rare = !base && /[一-鿿]/.test(l) ? P.items[lines[i + 1]] ?? 'Rare Item' : null
-      out.push(rare ?? (base ? P.items[base] ?? base : l)); continue
+      const rare = !base && CJK.test(l) ? P.items[lines[i + 1]] ?? 'Rare Item' : null
+      push(rare ?? (base ? P.items[base] ?? base : l)); continue
     }
-    if (P.ui[l]) { out.push(P.ui[l]); continue } // 已汙染、未鑑定、勢力…
+    if (P.ui[l]) { push(P.ui[l]); continue } // 已汙染、未鑑定、勢力…
     const sfx = l.match(/\s*[(（](固定|工藝|附魔|破裂)[)）]$/)
-    const body = sfx ? l.slice(0, sfx.index) : l, t = sfx ? TAG[sfx[1]] : tag
-    const add = s => s.split('\n').map(x => x + (t ? ` (${t})` : ''))
+    let body = sfx ? l.slice(0, sfx.index) : l
+    const t = sfx ? TAG[sfx[1]] : tag
+    const note = body.match(/\s*—\s*(\S+)$/); if (note && NOTE[note[1]]) body = body.slice(0, note.index)
+    const add = s => s.split('\n').forEach(x => push(x + (note && NOTE[note[1]] ? ` — ${NOTE[note[1]]}` : '') + (t ? ` (${t})` : '')))
     const two = lines[i + 1] && !sep(lines[i + 1]) && !lines[i + 1].startsWith('{') && stat(body + lines[i + 1]) // 兩行一組的詞綴
-    if (two) { out.push(...add(two)); i++; continue }
+    if (two) { add(two); i++; continue }
     const one = stat(body)
-    out.push(...(one ? add(one) : [l]))
+    if (one) add(one); else push(l, true)
   }
+  endSec()
   return out.join('\n')
 }
 async function pobCopy(doc, b) {
