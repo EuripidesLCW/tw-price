@@ -221,6 +221,10 @@ html.ov main { margin-top: 4px; }
 .clip b { color: var(--text); font-weight: 600; }
 .clip .hint { margin-left: auto; opacity: .75; font-size: 12px; text-align: right; }
 .clip.miss b { color: var(--muted); font-weight: 400; }
+.clip .cp { font: inherit; font-size: 12px; font-weight: 600; line-height: 1; color: var(--accent); background: var(--accent-soft); border: 1px solid transparent; border-radius: 6px; padding: 6px 9px; cursor: pointer; white-space: nowrap; flex: none; }
+.clip .cp:hover { border-color: var(--accent); }
+.clip .cp.ok { color: var(--dn); background: color-mix(in srgb, var(--dn) 16%, transparent); }
+.clip b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* 小程式的小窗裡才出現：版本與開機自動啟動開關 */
 .appbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 4px 10px 0; font-size: 12px; color: var(--muted); }
 .appbar label { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; color: var(--text); }
@@ -656,6 +660,84 @@ function itemFromText(text) {
 */
 const looksLikeItem = text => /^\s*(稀有度|Rarity)\s*[:：]/m.test(String(text ?? ''))
 
+/*
+  POB（Path of Building）只讀英文：把遊戲複製的中文裝備／寶石轉成英文再複製。
+  對照表 pob-data.js 由 pob-build.mjs 從 Awakened PoE Trade 的資料產生（約 300 KB），第一次按才載入。
+  詞綴：去空白、數字換成 # 後查表，再把數字照順序填回英文模板；進階複製（Ctrl+Alt+C）的 {…} 說明行與 (最小-最大) 範圍拿掉。
+  ponytail: 假設中英文模板裡數值的順序相同（目前的資料都是如此），若遇到順序相反的詞綴，要在 pob-build.mjs 記下順序再填
+*/
+const POB_RE = /^稀有度[:：]\s*(普通|魔法|稀有|傳奇|寶石)\s*$/m
+const pobBtn = text => POB_RE.test(text) ? `<button type="button" class="cp pob" data-pob="${esc(text)}">複製英文（POB）</button>` : ''
+let pobLoad = null, pobSelf = ''
+const loadPob = () => pobLoad ??= new Promise((ok, no) => {
+  const s = document.createElement('script')
+  s.src = (LIVE ? 'https://euripideslcw.github.io/tw-price/' : '') + 'pob-data.js' // 小程式只轉送首頁和 data.js，直接向網站拿
+  s.onload = () => window.TW_POB ? ok(window.TW_POB) : no()
+  s.onerror = () => { pobLoad = null; no() } // 下次按再試
+  document.head.append(s)
+})
+function toPob(text, P) {
+  const NUM = /[+-]?\d+(?:\.\d+)?/g
+  const REQ = { '需求:': 'Requirements:', '力量:': 'Str:', '敏捷:': 'Dex:', '智慧:': 'Int:' }
+  const TAG = { 固定: 'implicit', 工藝: 'crafted', 附魔: 'enchant', 破裂: 'fractured' }
+  const sep = l => /^-{3,}$/.test(l)
+  const stat = l => {
+    const sp = l.replace(/\s+/g, ''); if (P.lit[sp]) return P.lit[sp]
+    const nums = [...sp.matchAll(NUM)].slice(0, 6)
+    // 先當作全部數字都是數值；對不上再試「有些數字是固定字」（例如「每 1 點」）
+    for (let m = (1 << nums.length) - 1; m > 0; m--) {
+      let k = '', at = 0; const vals = []
+      nums.forEach((n, j) => { const v = m >> j & 1; k += sp.slice(at, n.index) + (v ? '#' : n[0]); if (v) vals.push(n[0]); at = n.index + n[0].length })
+      const en = P.stats[k + sp.slice(at)]
+      if (en) return en.replace(/#/g, () => vals.shift() ?? '#')
+    }
+  }
+  const lines = String(text).replace(/\(\s*[+-]?[\d.]+\s*-\s*[+-]?[\d.]+\s*\)/g, '').split(/\r?\n/).map(l => l.trim())
+  const out = []
+  let sec = 0, tag = null, rarity = ''
+  for (let i = 0; i < lines.length; i++) {
+    const l = lines[i]
+    if (!l) continue
+    if (sep(l)) { out.push('--------'); sec++; tag = null; continue }
+    if (l.startsWith('{')) { tag = Object.entries(TAG).find(([z]) => l.includes(z))?.[1] ?? null; continue } // 進階複製的詞綴說明行
+    const kv = l.match(/^([^:：]{1,12})[:：]\s*(.*)$/)
+    if (kv) {
+      const k = kv[1] + ':'
+      if (k === '物品種類:') continue // POB 從基底判斷種類，不需要這行
+      const ek = REQ[k] ?? P.ui[k]
+      if (ek) {
+        if (k === '稀有度:') rarity = kv[2]
+        const v = P.ui[kv[2]] ?? kv[2].replace(/\s*[(（][^)）]*[一-鿿][^)）]*[)）]/g, '') // 「(已增幅)」之類的中文註記拿掉
+        out.push((ek + ' ' + v).trim()); continue
+      }
+    }
+    if (sec === 0) { // 名稱：傳奇名、基底名查表；魔法物品的名字含詞綴，只留基底；稀有物品的隨機名字沒有英文，照原樣
+      const base = P.items[l] ?? (rarity === '魔法' ? Object.keys(P.items).filter(k => l.includes(k)).sort((a, b) => b.length - a.length)[0] : null)
+      out.push(base ? P.items[base] ?? base : l); continue
+    }
+    if (P.ui[l]) { out.push(P.ui[l]); continue } // 已汙染、未鑑定、勢力…
+    const sfx = l.match(/\s*[(（](固定|工藝|附魔|破裂)[)）]$/)
+    const body = sfx ? l.slice(0, sfx.index) : l, t = sfx ? TAG[sfx[1]] : tag
+    const add = s => s.split('\n').map(x => x + (t ? ` (${t})` : ''))
+    const two = lines[i + 1] && !sep(lines[i + 1]) && !lines[i + 1].startsWith('{') && stat(body + lines[i + 1]) // 兩行一組的詞綴
+    if (two) { out.push(...add(two)); i++; continue }
+    const one = stat(body)
+    out.push(...(one ? add(one) : [l]))
+  }
+  return out.join('\n')
+}
+async function pobCopy(doc, b) {
+  const label = b.textContent
+  try {
+    const en = toPob(b.dataset.pob, await loadPob())
+    pobSelf = en // 小程式會看到這次複製，別把它當成新的物品
+    await copyText(doc, en)
+    b.textContent = '已複製 ✓'; b.classList.add('ok')
+  } catch { b.textContent = '載入失敗，再按一次' }
+  setTimeout(() => { b.textContent = label; b.classList.remove('ok') }, 1500)
+}
+document.addEventListener('click', e => { const b = e.target.closest('[data-pob]'); if (b) pobCopy(document, b) })
+
 /** 跳到某個物品：填搜尋框、展開那張卡、閃一下 */
 function showItem(it, note) {
   const clipBox = $('clip')
@@ -681,12 +763,14 @@ function showItem(it, note) {
   }
 }
 
+// 裝備、寶石有「複製英文」按鈕，提示縮短免得擠
+const noPriceHint = text => POB_RE.test(text) ? '通貨交換裡沒有<br>這個物品' : '通貨交換裡沒有這個物品<br>只有能用通貨交換的才有價格'
 /** 認得出是物品、但通貨交換裡沒有它（藥劑、裝備、地圖……） */
+// 物品名稱：第一個不是「鍵: 值」的行（主頁、置頂小窗共用）
+const firstName = text => String(text).split(/\r?\n/).map(l => l.trim()).find(l => l && !/^[^:：]{1,12}[:：]\s/.test(l)) ?? '這個物品'
 function noPrice(text) {
-  const first = String(text).split(/\r?\n/).map(l => l.trim())
-    .find(l => l && !/^[^:：]{1,12}[:：]\s/.test(l)) ?? '這個物品'
   $('clip').classList.add('miss')
-  $('clip').innerHTML = `<b>${esc(first)}</b><span class="hint">通貨交換裡沒有這個物品<br>只有能用通貨交換的才有價格</span>`
+  $('clip').innerHTML = `<b>${esc(firstName(text))}</b>${pobBtn(text)}<span class="hint">${noPriceHint(text)}</span>`
 }
 
 /*
@@ -755,11 +839,12 @@ async function openPip() {
     const it = itemFromText(text)
     if (it) { pipItemId = it.id; pipShow(it); return true }
     if (looksLikeItem(text)) {
-      d.getElementById('pclip').innerHTML = '<b>通貨交換裡沒有這個物品</b><span class="hint">只有能用通貨交換的才有價格</span>'
+      d.getElementById('pclip').innerHTML = `<b>${esc(firstName(text))}</b>${pobBtn(text)}<span class="hint">${noPriceHint(text)}</span>`
       d.getElementById('pcard').innerHTML = ''; pipItemId = null; return true
     }
     return false
   }
+  d.addEventListener('click', e => { const b = e.target.closest('[data-pob]'); if (b) pobCopy(d, b) })
   pipWin.addEventListener('paste', e => { if (find(e.clipboardData?.getData('text') ?? '')) e.preventDefault() })
   d.getElementById('pq').addEventListener('input', e => {
     const q = e.target.value.trim().toLowerCase(); if (!q) return
@@ -795,6 +880,7 @@ if (LIVE) {
       const c = await (await fetch('/clip', { cache: 'no-store' })).json()
       if (!c.seq || c.seq === seen) return
       seen = c.seq
+      if (c.text === pobSelf) return // 自己剛複製的英文版
       // 解析放在這裡而不是伺服器端：跟「貼上」共用同一份，不會有兩套規則各自長歪
       const it = itemFromText(c.text)
       if (it) showItem(it, `${hhmm(new Date(c.at))} 複製`)
