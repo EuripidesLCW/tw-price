@@ -696,7 +696,8 @@ const looksLikeItem = text => /^\s*(稀有度|Rarity)\s*[:：]/m.test(String(tex
   詞綴：去空白、數字換成 # 後查表，再把數字照順序填回英文模板；進階複製（Ctrl+Alt+C）的 {…} 說明行與 (最小-最大) 範圍拿掉。
   ponytail: 假設中英文模板裡數值的順序相同（目前的資料都是如此），若遇到順序相反的詞綴，要在 pob-build.mjs 記下順序再填
 */
-const POB_RE = /^稀有度[:：]\s*(普通|魔法|稀有|傳奇|寶石)\s*$/m
+// 寶石不算：POB 的物品貼上不收寶石（寶石在技能頁加）
+const POB_RE = /^稀有度[:：]\s*(普通|魔法|稀有|傳奇)\s*$/m
 const pobBtn = text => {
   if (!POB_RE.test(text)) return ''
   const s = text.match(/^插槽[:：]\s*(\S.*)$/m)?.[1].trim() ?? ''
@@ -712,7 +713,9 @@ const loadPob = () => pobLoad ??= new Promise((ok, no) => {
 })
 function toPob(text, P) {
   const NUM = /[+-]?\d+(?:\.\d+)?/g, CJK = /[一-鿿]/
-  const REQ = { '需求:': 'Requirements:', '力量:': 'Str:', '敏捷:': 'Dex:', '智慧:': 'Int:' }
+  const REQ = { '需求:': 'Requirements:', '力量:': 'Str:', '敏捷:': 'Dex:', '智慧:': 'Int:', '職業:': 'Class:', '僅限:': 'Limited to:' }
+  // 禁忌烈焰／禁忌血肉等珠寶靠職業需求運作
+  const CLASS = { 野蠻人: 'Marauder', 遊俠: 'Ranger', 女巫: 'Witch', 決鬥者: 'Duelist', 聖堂武僧: 'Templar', 暗影刺客: 'Shadow', 貴族: 'Scion' }
   const TAG = { 固定: 'implicit', 工藝: 'crafted', 附魔: 'enchant', 破裂: 'fractured' }
   const NOTE = { 無法使用的值: 'Unscalable Value' } // 詞綴後面「 — 註記」
   const sep = l => /^-{3,}$/.test(l)
@@ -753,7 +756,8 @@ function toPob(text, P) {
       const ek = REQ[k] ?? P.ui[k]
       if (ek) {
         if (k === '稀有度:') rarity = kv[2]
-        const v = P.ui[kv[2]] ?? kv[2].replace(/\s*米$/, ' metres').replace(/\s*[(（][^)）]*[一-鿿][^)）]*[)）]/g, '') // 「(已增幅)」之類的中文註記拿掉
+        kv[2] = kv[2].replace(/^[:：]\s*/, '') // 「職業：: 聖堂武僧」這種重複的冒號
+        const v = P.ui[kv[2]] ?? CLASS[kv[2]] ?? kv[2].replace(/\s*米$/, ' metres').replace(/\s*[(（][^)）]*[一-鿿][^)）]*[)）]/g, '') // 「(已增幅)」之類的中文註記拿掉
         push((ek + ' ' + v).trim()); continue
       }
     }
