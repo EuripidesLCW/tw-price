@@ -224,6 +224,32 @@ html.ov main { margin-top: 4px; }
 .clip .cp { font: inherit; font-size: 12px; font-weight: 600; line-height: 1; color: var(--accent); background: var(--accent-soft); border: 1px solid transparent; border-radius: 6px; padding: 6px 9px; cursor: pointer; white-space: nowrap; flex: none; }
 .clip .cp:hover { border-color: var(--accent); }
 .clip .cp.ok { color: var(--dn); background: color-mix(in srgb, var(--dn) 16%, transparent); }
+.clip .sk-b { color: var(--muted); background: transparent; border-color: var(--line); }
+.clip .sk-b.mod { color: var(--accent); border-color: var(--accent); }
+/* 插槽編輯視窗（外框、動畫沿用 .pop） */
+.pop.sk { cursor: default; width: min(440px, calc(100vw - 16px)); }
+.sk .pn small { margin-left: 8px; font-size: 12px; font-weight: 400; color: var(--muted); }
+.sk button { font: inherit; cursor: pointer; }
+.sk .skn { display: flex; align-items: center; gap: 6px; margin: 12px 0 4px; }
+.sk .skn span { margin-right: 4px; white-space: nowrap; }
+.sk .skn button, .sk .skq button { font-size: 13px; color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 4px 11px; }
+.sk .skn button { flex: 1; min-width: 0; padding: 4px 0; max-width: 44px; }
+.sk .skn button[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); font-weight: 700; }
+.sk .skq button:disabled { opacity: .45; cursor: default; }
+.sk .skrow { display: flex; align-items: center; justify-content: center; padding: 18px 0 6px; }
+.sk .so { width: clamp(26px, 9vw, 36px); height: clamp(26px, 9vw, 36px); flex: none; border-radius: 50%; border: 2px solid rgb(0 0 0 / .45); font-size: 12px; font-weight: 700; color: rgb(0 0 0 / .55); box-shadow: inset 0 -4px 0 rgb(0 0 0 / .22), 0 0 0 1px rgb(255 255 255 / .08); transition: transform .12s; }
+.sk .so:active { transform: scale(.92); }
+.sk .so-R { background: #d9473f; } .sk .so-G { background: #5cb85c; } .sk .so-B { background: #4f7fd9; } .sk .so-W { background: #ececec; } .sk .so-A, .sk .so-D { background: #6b6b6b; color: #ddd; }
+.sk .ln { width: clamp(12px, 5vw, 24px); height: 22px; flex: none; border: 0; padding: 0; background: none; position: relative; }
+.sk .ln::before { content: ''; position: absolute; left: -2px; right: -2px; top: 8px; height: 6px; border-radius: 3px; background: var(--line); }
+.sk .ln.on::before { background: #d4a72c; box-shadow: 0 0 6px rgb(212 167 44 / .5); }
+.sk .skh { text-align: center; font-size: 12px; margin: 6px 0 12px; }
+.sk .skq { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
+.sk .eact { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }
+.sk .skv { margin-right: auto; color: var(--text); font-weight: 600; letter-spacing: .04em; }
+.sk .eact .cp { font-size: 13px; font-weight: 600; color: var(--accent); background: var(--accent-soft); border: 1px solid transparent; border-radius: 8px; padding: 6px 11px; }
+.sk .eact .cp.ok { color: var(--dn); background: color-mix(in srgb, var(--dn) 16%, transparent); }
+.sk .eact .ok:not(.cp) { font-size: 13px; font-weight: 600; color: var(--bg); background: var(--accent); border: 0; border-radius: 8px; padding: 7px 14px; }
 .clip b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* 小程式的小窗裡才出現：版本與開機自動啟動開關 */
 .appbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 4px 10px 0; font-size: 12px; color: var(--muted); }
@@ -671,7 +697,11 @@ const looksLikeItem = text => /^\s*(稀有度|Rarity)\s*[:：]/m.test(String(tex
   ponytail: 假設中英文模板裡數值的順序相同（目前的資料都是如此），若遇到順序相反的詞綴，要在 pob-build.mjs 記下順序再填
 */
 const POB_RE = /^稀有度[:：]\s*(普通|魔法|稀有|傳奇|寶石)\s*$/m
-const pobBtn = text => POB_RE.test(text) ? `<button type="button" class="cp pob" data-pob="${esc(text)}">複製英文（POB）</button>` : ''
+const pobBtn = text => {
+  if (!POB_RE.test(text)) return ''
+  const s = text.match(/^插槽[:：]\s*(\S.*)$/m)?.[1].trim() ?? ''
+  return `<button type="button" class="cp pob" data-pob="${esc(text)}" data-sock="${esc(s)}" data-sock0="${esc(s)}">複製英文（POB）</button>` + (s ? skBtn(s, s) : '')
+}
 let pobLoad = null, pobSelf = ''
 const loadPob = () => pobLoad ??= new Promise((ok, no) => {
   const s = document.createElement('script')
@@ -754,16 +784,72 @@ function toPob(text, P) {
   return { text: out.join('\n'), skipped }
 }
 async function pobCopy(doc, b) {
-  const label = b.textContent
   try {
-    const { text, skipped } = toPob(b.dataset.pob, await loadPob())
+    let { text, skipped } = toPob(b.dataset.pob, await loadPob())
+    // 自訂插槽：換掉 Sockets 那行（只改複製出去的內容）
+    const s = b.dataset.sock
+    if (s && s !== b.dataset.sock0) text = /^Sockets: .*$/m.test(text) ? text.replace(/^Sockets: .*$/m, 'Sockets: ' + s)
+      : text.replace(/\n--------\nItem Level:/, `\n--------\nSockets: ${s}\n--------\nItem Level:`)
     pobSelf = text // 小程式會看到這次複製，別把它當成新的物品
     await copyText(doc, text)
     b.textContent = skipped ? `已複製 ✓（${skipped} 行沒英文，略過）` : '已複製 ✓'; b.classList.add('ok')
   } catch { b.textContent = '載入失敗，再按一次' }
-  setTimeout(() => { b.textContent = label; b.classList.remove('ok') }, 2500)
+  setTimeout(() => { b.textContent = '複製英文（POB）'; b.classList.remove('ok') }, 2500)
 }
-document.addEventListener('click', e => { const b = e.target.closest('[data-pob]'); if (b) pobCopy(document, b) })
+
+/*
+  插槽編輯：裝備只有 2 孔白色，想在 POB 試 6 連 3 紅 1 綠 2 白時，不用自己改文字。
+  孔數 1～6、點孔換顏色（紅→綠→藍→白）、點孔之間的線切換連線；只影響「複製英文（POB）」複製出去的內容。
+  主頁（含小程式）和置頂小窗共用；外框、動畫沿用價格彈窗（.pop）。
+*/
+const SK_C = ['R', 'G', 'B', 'W'], SK_NAME = { R: '紅', G: '綠', B: '藍', W: '白', A: '深淵' }
+// 「R-R G」→ 孔 [R,R,G]、連線 [有,沒有]
+const skParse = s => {
+  const so = [], ln = []; let link = false
+  for (const ch of s) if (ch === '-') link = true; else if (/[RGBWAD]/.test(ch)) { if (so.length) ln.push(link); so.push(ch); link = false }
+  return { so: so.slice(0, 6), ln: ln.slice(0, 5) }
+}
+const skStr = ({ so, ln }) => so.map((c, i) => (i ? (ln[i - 1] ? '-' : ' ') : '') + c).join('')
+const skBtn = (s, s0) => `<button type="button" class="cp sk-b${s !== s0 ? ' mod' : ''}" data-sk title="自訂插槽的孔數、顏色、連線（只影響複製到 POB 的內容）">插槽 ${esc(s)} ✎</button>`
+function sockEdit(doc, src) {
+  const pob = src.parentElement.querySelector('[data-pob]')
+  let d = doc.getElementById('skd')
+  if (!d) { d = doc.createElement('dialog'); d.id = 'skd'; d.className = 'pop sk'; doc.body.append(d) }
+  const st = skParse(pob.dataset.sock)
+  const save = () => { // 剪貼簿框的插槽按鈕跟著換（每次重找，舊的已被換掉）
+    pob.dataset.sock = skStr(st)
+    pob.parentElement.querySelector('[data-sk]').outerHTML = skBtn(pob.dataset.sock, pob.dataset.sock0); draw()
+  }
+  const draw = () => {
+    const cur = skStr(st)
+    d.innerHTML = `<div class="pn">插槽<small>只改複製到 POB 的內容</small></div>
+      <div class="skn"><span>孔數</span>${[1, 2, 3, 4, 5, 6].map(n => `<button type="button" data-n="${n}" aria-pressed="${n === st.so.length}">${n}</button>`).join('')}</div>
+      <div class="skrow">${st.so.map((c, i) => (i ? `<button type="button" class="ln${st.ln[i - 1] ? ' on' : ''}" data-l="${i - 1}" aria-label="第 ${i}、${i + 1} 孔${st.ln[i - 1] ? '已連線，點一下斷開' : '未連線，點一下連起來'}"></button>` : '')
+        + `<button type="button" class="so so-${c}" data-s="${i}" aria-label="第 ${i + 1} 孔：${SK_NAME[c] ?? c}，點一下換顏色">${c}</button>`).join('')}</div>
+      <p class="skh">點孔換顏色（紅→綠→藍→白），點孔之間的線切換連線</p>
+      <div class="skq"><button type="button" data-all="1">全部連線</button><button type="button" data-all="0">全部斷開</button><button type="button" data-all="r"${cur === pob.dataset.sock0 ? ' disabled' : ''}>恢復原本（${esc(pob.dataset.sock0)}）</button></div>
+      <div class="eact"><span class="skv">${esc(cur)}</span><button type="button" class="cp" data-pob="${esc(pob.dataset.pob)}" data-sock="${esc(cur)}" data-sock0="${esc(pob.dataset.sock0)}">複製英文（POB）</button><button type="button" class="ok" data-close>完成</button></div>`
+  }
+  d.onclick = e => {
+    if (e.target === d || e.target.closest('[data-close]')) return d.close() // 點外面或「完成」關閉
+    const t = e.target.closest('button'); if (!t || t.matches('[data-pob]')) return // 複製按鈕交給共用的點擊處理
+    if (t.dataset.n) { const n = +t.dataset.n; while (st.so.length < n) { st.so.push('W'); st.ln.push(true) } st.so.length = n; st.ln.length = n - 1 }
+    else if (t.dataset.s) st.so[t.dataset.s] = SK_C[(SK_C.indexOf(st.so[t.dataset.s]) + 1) % SK_C.length]
+    else if (t.dataset.l) st.ln[t.dataset.l] = !st.ln[t.dataset.l]
+    else if (t.dataset.all === 'r') Object.assign(st, skParse(pob.dataset.sock0))
+    else if (t.dataset.all) st.ln.fill(t.dataset.all === '1')
+    else return
+    save()
+  }
+  draw()
+  if (!d.open) d.showModal()
+}
+// 剪貼簿框裡的按鈕（主頁、置頂小窗共用）
+function pobClick(doc, e) {
+  const b = e.target.closest('[data-pob]'); if (b) return pobCopy(doc, b)
+  const s = e.target.closest('[data-sk]'); if (s) sockEdit(doc, s)
+}
+document.addEventListener('click', e => pobClick(document, e))
 
 /** 跳到某個物品：填搜尋框、展開那張卡、閃一下 */
 function showItem(it, note) {
@@ -791,7 +877,7 @@ function showItem(it, note) {
 }
 
 // 裝備、寶石有「複製英文」按鈕，提示縮短免得擠
-const noPriceHint = text => POB_RE.test(text) ? '通貨交換裡沒有<br>這個物品' : '通貨交換裡沒有這個物品<br>只有能用通貨交換的才有價格'
+const noPriceHint = text => POB_RE.test(text) ? '沒有通貨價格' : '通貨交換裡沒有這個物品<br>只有能用通貨交換的才有價格'
 /** 認得出是物品、但通貨交換裡沒有它（藥劑、裝備、地圖……） */
 // 物品名稱：第一個不是「鍵: 值」的行（主頁、置頂小窗共用）
 const firstName = text => String(text).split(/\r?\n/).map(l => l.trim()).find(l => l && !/^[^:：]{1,12}[:：]\s/.test(l)) ?? '這個物品'
@@ -871,7 +957,7 @@ async function openPip() {
     }
     return false
   }
-  d.addEventListener('click', e => { const b = e.target.closest('[data-pob]'); if (b) pobCopy(d, b) })
+  d.addEventListener('click', e => pobClick(d, e))
   pipWin.addEventListener('paste', e => { if (find(e.clipboardData?.getData('text') ?? '')) e.preventDefault() })
   d.getElementById('pq').addEventListener('input', e => {
     const q = e.target.value.trim().toLowerCase(); if (!q) return
