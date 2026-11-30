@@ -711,9 +711,11 @@ function toPob(text, P) {
         out.push((ek + ' ' + v).trim()); continue
       }
     }
-    if (sec === 0) { // 名稱：傳奇名、基底名查表；魔法物品的名字含詞綴，只留基底；稀有物品的隨機名字沒有英文，照原樣
+    if (sec === 0) { // 名稱：傳奇名、基底名查表；魔法物品的名字含詞綴，只留基底
       const base = P.items[l] ?? (rarity === '魔法' ? Object.keys(P.items).filter(k => l.includes(k)).sort((a, b) => b.length - a.length)[0] : null)
-      out.push(base ? P.items[base] ?? base : l); continue
+      // 稀有物品的隨機名字（例如「宿敵 護心符」）沒有英文對照：用下一行的英文基底名代替，POB 只拿它當顯示名稱
+      const rare = !base && /[一-鿿]/.test(l) ? P.items[lines[i + 1]] ?? 'Rare Item' : null
+      out.push(rare ?? (base ? P.items[base] ?? base : l)); continue
     }
     if (P.ui[l]) { out.push(P.ui[l]); continue } // 已汙染、未鑑定、勢力…
     const sfx = l.match(/\s*[(（](固定|工藝|附魔|破裂)[)）]$/)
