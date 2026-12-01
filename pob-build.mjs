@@ -40,7 +40,14 @@ for (const s of flat(nd(zhS)).filter(s => Object.keys(ids(s)).some(k => k !== 'p
     if (!e) continue
     if (m.value != null) lit[sp(m.string)] ??= clean(e)
     else stats[key(m.string)] ??= clean(e)
+    splitLines(m.string, e)
   }
+}
+// 多行詞綴也逐行收一份（中英行數相同才收）：例如永恆珠寶第二行「範圍內的天賦臣服於卡魯」單獨也翻得出來，
+// 遇到資料只收了單行版的變體（基洛瓦）時，另一行仍然對得上
+function splitLines(zh, en) {
+  const z = zh.split('\n'), e = en.split('\n')
+  if (z.length > 1 && z.length === e.length) z.forEach((l, i) => { if (l.trim()) stats[key(l)] ??= clean(e[i]) })
 }
 // 第二個來源：台服／國際服交易網站的詞綴清單（同一個 id 一中一英），補 APT 還沒收錄的新詞綴
 const trade = async u => (await (await fetch(u, { headers: { 'user-agent': 'tw-price-build' } })).json()).result.flatMap(g => g.entries)
@@ -50,6 +57,9 @@ let added = 0
 for (const t of twT) {
   const e = enById.get(t.id); if (!e || t.type === 'pseudo' || t.text.includes('\n') !== e.includes('\n')) continue
   const k = key(t.text); if (!stats[k]) { stats[k] = clean(e); added++ }
+  splitLines(t.text, e)
+  // 永恆珠寶：交易網站的單行版少了「名」（「基洛瓦指揮領導超過#戰士」），遊戲裡是「…超過14245名戰士」
+  if (/指揮領導超過#戰士$/.test(k)) stats[k.replace(/#戰士$/, '#名戰士')] ??= clean(e)
 }
 // 稀有物品名字：Words 表的類別 1＝前半（亂世→Entropy）、2＝後半（之途→Road）；英文、繁中兩份同順序一對一
 // 同一個中文對到多個英文時（例如「災變」＝Twisted／Cataclysm）只能取第一個，名字只是顯示用

@@ -713,7 +713,8 @@ const loadPob = () => pobLoad ??= new Promise((ok, no) => {
 })
 function toPob(text, P) {
   const NUM = /[+-]?\d+(?:\.\d+)?/g, CJK = /[一-鿿]/
-  const REQ = { '需求:': 'Requirements:', '力量:': 'Str:', '敏捷:': 'Dex:', '智慧:': 'Int:', '職業:': 'Class:', '僅限:': 'Limited to:' }
+  const REQ = { '需求:': 'Requirements:', '力量:': 'Str:', '敏捷:': 'Dex:', '智慧:': 'Int:', '職業:': 'Class:', '僅限:': 'Limited to:', '範圍:': 'Radius:' }
+  const RADIUS = { 小: 'Small', 中: 'Medium', 大: 'Large', 非常大: 'Very Large' } // 珠寶的範圍
   // 禁忌烈焰／禁忌血肉等珠寶靠職業需求運作
   const CLASS = { 野蠻人: 'Marauder', 遊俠: 'Ranger', 女巫: 'Witch', 決鬥者: 'Duelist', 聖堂武僧: 'Templar', 暗影刺客: 'Shadow', 貴族: 'Scion' }
   const TAG = { 固定: 'implicit', 工藝: 'crafted', 附魔: 'enchant', 破裂: 'fractured' }
@@ -757,7 +758,8 @@ function toPob(text, P) {
       if (ek) {
         if (k === '稀有度:') rarity = kv[2]
         kv[2] = kv[2].replace(/^[:：]\s*/, '') // 「職業：: 聖堂武僧」這種重複的冒號
-        const v = P.ui[kv[2]] ?? CLASS[kv[2]] ?? kv[2].replace(/\s*米$/, ' metres').replace(/\s*[(（][^)）]*[一-鿿][^)）]*[)）]/g, '') // 「(已增幅)」之類的中文註記拿掉
+        const v = (P.ui[kv[2]] ?? CLASS[kv[2]] ?? RADIUS[kv[2]] ?? kv[2].replace(/\s*米$/, ' metres').replace(/\s*[(（][^)）]*[一-鿿][^)）]*[)）]/g, '')) // 「(已增幅)」之類的中文註記拿掉
+          .replace(/[一-鿿]+/g, w => stat(w) ?? w) // 值裡夾的中文詞也查表（「僅限: 1 威宏史觀」→ 1 Historic）
         push((ek + ' ' + v).trim()); continue
       }
     }
@@ -773,9 +775,13 @@ function toPob(text, P) {
     }
     if (P.ui[l]) { push(P.ui[l]); continue } // 已汙染、未鑑定、勢力…
     if (/^[(（].*[一-鿿].*[)）]$/.test(l)) continue // 整行括號的說明文字（例如「（時空鎖鏈為咒術…）」）：POB 不需要
-    const sfx = l.match(/\s*[(（](固定|工藝|附魔|破裂)[)）]$/)
+    // 行尾標記：中文（固定）或遊戲照英文寫的（enchant）都認
+    const sfx = l.match(/\s*[(（](固定|工藝|附魔|破裂|implicit|crafted|enchant|fractured)[)）]$/)
     let body = sfx ? l.slice(0, sfx.index) : l
-    const t = sfx ? TAG[sfx[1]] : tag
+    const t = sfx ? TAG[sfx[1]] ?? sfx[1] : tag
+    // 星團珠寶的附魔，台服本身就是半中半英：「附加的小型天賦給予：12% increased Burning Damage」；POB 靠這行判斷星團種類
+    const half = body.match(/^附加的小型天賦給予[:：]\s*([\x20-\x7e]+)$/)
+    if (half) { push(`Added Small Passive Skills grant: ${half[1].trim()}` + (t ? ` (${t})` : '')); continue }
     const note = body.match(/\s*—\s*(\S+)$/); if (note && NOTE[note[1]]) body = body.slice(0, note.index)
     const add = s => s.split('\n').forEach(x => push(x + (note && NOTE[note[1]] ? ` — ${NOTE[note[1]]}` : '') + (t ? ` (${t})` : '')))
     // 多行一組的詞綴（例如「敵人靠近被你詛咒的屍體…」三行、資料裡最長的是七行）：從八行試到單行
