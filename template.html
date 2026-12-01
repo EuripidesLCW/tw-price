@@ -733,7 +733,8 @@ function toPob(text, P) {
       if (en) return fill(en, vals)
     }
   }
-  const lines = String(text).replace(/\(\s*[+-]?[\d.]+\s*-\s*[+-]?[\d.]+\s*\)/g, '').split(/\r?\n/).map(l => l.trim())
+  // 進階複製（Ctrl+Alt+C）的附註拿掉：數值範圍「(10000-18000)」、可變文字的占位「(...)」（例如「萊基亞塔(...)指揮領導…」）
+  const lines = String(text).replace(/\(\s*[+-]?[\d.]+\s*-\s*[+-]?[\d.]+\s*\)/g, '').replace(/[(（]\s*(?:\.\.\.|…)\s*[)）]/g, '').split(/\r?\n/).map(l => l.trim())
   const out = []
   let sec = 0, tag = null, rarity = '', secAt = 0, secRaw = true, skipped = 0
   // 整段都是翻不出來的中文（傳奇物品的描述詩、用法說明）：POB 用不到，整段拿掉
@@ -783,7 +784,8 @@ function toPob(text, P) {
     const half = body.match(/^附加的小型天賦給予[:：]\s*([\x20-\x7e]+)$/)
     if (half) { push(`Added Small Passive Skills grant: ${half[1].trim()}` + (t ? ` (${t})` : '')); continue }
     const note = body.match(/\s*—\s*(\S+)$/); if (note && NOTE[note[1]]) body = body.slice(0, note.index)
-    const add = s => s.split('\n').forEach(x => push(x + (note && NOTE[note[1]] ? ` — ${NOTE[note[1]]}` : '') + (t ? ` (${t})` : '')))
+    // 「 - Unscalable Value」要用一般減號：POB 只認這個寫法（Item.lua: " %- Unscalable Value$"），用破折號會整行認不得
+    const add = s => s.split('\n').forEach(x => push(x + (note && NOTE[note[1]] ? ` - ${NOTE[note[1]]}` : '') + (t ? ` (${t})` : '')))
     // 多行一組的詞綴（例如「敵人靠近被你詛咒的屍體…」三行、資料裡最長的是七行）：從八行試到單行
     let hit = null, n = 8
     for (; n >= 1 && !hit; n--) {
