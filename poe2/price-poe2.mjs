@@ -113,69 +113,79 @@ const info = id => {
   resolved.set(id, r); return r
 }
 
-// ---- 3. 神聖石價：只看「物品↔神聖石」的實際成交（不跨幣換算）----
+// ---- 3. 價格：神聖石價只看「物品↔神聖石」、崇高石價只看「物品↔崇高石」的實際成交，互不換算（同 POE1 的混沌／神聖）----
 //   price = 最近一個有成交的小時的成交均價（付出量÷換得量）；最新一小時沒人賣標 soldOut。
-const kind = y => y === DIVINE ? 'divine' : null
-const listed = new Map() // 最新一小時「物品」在售數量
-for (const m of digests[0].markets) if (m.league === league) {
-  const [a, b] = m.market_pair
-  for (const [x, y] of [[a, b], [b, a]]) if (kind(y) && m.highest_stock[x] > 0) listed.set(x, [m.lowest_stock[x], m.highest_stock[x]])
-}
-const px = {} // 物品 id → 神聖石價資料
-for (const [i, d] of digests.entries()) for (const m of d.markets) {
-  if (m.league !== league || !Object.values(m.volume_traded).every(v => v > 0)) continue
-  const [a, b] = m.market_pair
-  for (const [x, y] of [[a, b], [b, a]]) {
-    if (!kind(y)) continue
-    const stock = listed.get(x)
-    const q = (px[x] ??= { stock: stock ?? [0, 0], soldOut: !stock, vol24: 0, vol1: 0 })
-    const v = m.volume_traded
-    q.vol24 += v[x]
-    if (i === 0) q.vol1 += v[x]   // 最新一小時成交量（熱門·近1h 用）
-    const avg = v[y] / v[x], lo = Math.min(m.lowest_ratio[y] / m.lowest_ratio[x], m.highest_ratio[y] / m.highest_ratio[x]),
-          hi = Math.max(m.lowest_ratio[y] / m.lowest_ratio[x], m.highest_ratio[y] / m.highest_ratio[x])
-    // 每小時賣家的最高/最低成交價；超過均價 3 倍或不到 1/3 視為掛錯單，用均價
-    if ((q.h ??= []).length < SELL_HOURS) q.h.push([lo < avg / 3 ? avg : lo, hi > avg * 3 ? avg : hi])
-    if (q.price) continue
-    Object.assign(q, { price: avg, ago: i, range: [lo, hi], volH: v[x] }) // 區間、成交量都是這個時段的（同 POE1）
+// ---- 4. 漲跌與走勢（成交量加權均價 VWAP，只用實際成交）----
+function market(C) {
+  const listed = new Map() // 最新一小時「物品」在售數量
+  for (const m of digests[0].markets) if (m.league === league) {
+    const [a, b] = m.market_pair
+    for (const [x, y] of [[a, b], [b, a]]) if (y === C && m.highest_stock[x] > 0) listed.set(x, [m.lowest_stock[x], m.highest_stock[x]])
   }
+  const px = {} // 物品 id → 價格資料
+  for (const [i, d] of digests.entries()) for (const m of d.markets) {
+    if (m.league !== league || !Object.values(m.volume_traded).every(v => v > 0)) continue
+    const [a, b] = m.market_pair
+    for (const [x, y] of [[a, b], [b, a]]) {
+      if (y !== C) continue
+      const stock = listed.get(x)
+      const q = (px[x] ??= { stock: stock ?? [0, 0], soldOut: !stock, vol24: 0, vol1: 0 })
+      const v = m.volume_traded
+      q.vol24 += v[x]
+      if (i === 0) q.vol1 += v[x]   // 最新一小時成交量（熱門·近1h 用）
+      const avg = v[y] / v[x], lo = Math.min(m.lowest_ratio[y] / m.lowest_ratio[x], m.highest_ratio[y] / m.highest_ratio[x]),
+            hi = Math.max(m.lowest_ratio[y] / m.lowest_ratio[x], m.highest_ratio[y] / m.highest_ratio[x])
+      // 每小時賣家的最高/最低成交價；超過均價 3 倍或不到 1/3 視為掛錯單，用均價
+      if ((q.h ??= []).length < SELL_HOURS) q.h.push([lo < avg / 3 ? avg : lo, hi > avg * 3 ? avg : hi])
+      if (q.price) continue
+      Object.assign(q, { price: avg, ago: i, range: [lo, hi], volH: v[x] }) // 區間、成交量都是這個時段的（同 POE1）
+    }
+  }
+  const sums = {} // 物品 id → 第 i 小時 [物品量, 通貨量]
+  for (const [i, d] of all.entries()) for (const m of d.markets) {
+    if (m.league !== league || !Object.values(m.volume_traded).every(v => v > 0)) continue
+    const [a, b] = m.market_pair
+    for (const [x, y] of [[a, b], [b, a]]) {
+      if (y !== C) continue
+      const h = ((sums[x] ??= [])[i] ??= [0, 0]); h[0] += m.volume_traded[x]; h[1] += m.volume_traded[y]
+    }
+  }
+  return { px, sums }
 }
 const median = a => { a = [...a].sort((x, y) => x - y); const n = a.length; return n % 2 ? a[n >> 1] : (a[n / 2 - 1] + a[n / 2]) / 2 }
-
-// ---- 4. 漲跌與走勢（成交量加權均價 VWAP，只用實際成交）----
-const sums = {} // 物品 id → 第 i 小時 [物品量, 神聖石量]
-for (const [i, d] of all.entries()) for (const m of d.markets) {
-  if (m.league !== league || !Object.values(m.volume_traded).every(v => v > 0)) continue
-  const [a, b] = m.market_pair
-  for (const [x, y] of [[a, b], [b, a]]) {
-    if (!kind(y)) continue
-    const h = ((sums[x] ??= [])[i] ??= [0, 0]); h[0] += m.volume_traded[x]; h[1] += m.volume_traded[y]
-  }
-}
 const vwap = (s, from, to) => { let x = 0, y = 0, n = 0; for (let i = from; i < to; i++) if (s[i]) { x += s[i][0]; y += s[i][1]; n++ } return n ? { p: y / x, n } : null }
-
-// ---- 5. 組成每個物品 ----
-const items = []
-for (const [id, q] of Object.entries(px)) {
-  if (!q.price) continue
-  const meta = info(id)
-  const s = sums[id]
+// 一種通貨的價格區塊（明細用）：參考價、均價、區間、成交、在售、漲跌、走勢
+function block(q, s) {
   const now = s && vwap(s, 0, 24)
   const chg = before => now?.n >= 2 && before?.n >= 2 ? Math.round((now.p / before.p - 1) * 1000) / 10 : null
   // 走勢：每 6 小時一點，舊→新（左→右），與 index.html 的 spark() 一致（all[0]=最新）
   const sp = s ? Array.from({ length: SPARK_POINTS }, (_, k) => {
     const v = vwap(s, HIST - 6 * (k + 1), HIST - 6 * k); return v ? +v.p.toPrecision(4) : null
   }) : null
+  return {
+    price: +q.price.toPrecision(5), soldOut: q.soldOut || undefined, stock: q.soldOut ? undefined : q.stock,
+    ago: q.ago || undefined, range: q.range.map(r => +r.toPrecision(5)), volH: Math.round(q.volH), sellN: q.h.length,
+    d1: chg(vwap(s, 24, 48)), d7: chg(vwap(s, 144, 168)), sp,
+    // 掛單賣參考價（同 POE1）：最近 6 個有成交的小時，每小時最高成交價的中位數；quick＝最低成交價的中位數
+    sell: +median(q.h.map(h => h[1])).toPrecision(5), quick: +median(q.h.map(h => h[0])).toPrecision(5),
+  }
+}
+const { px, sums } = market(DIVINE)
+const EXM = market(EXALT)
+const exBlock = id => EXM.px[id]?.price ? block(EXM.px[id], EXM.sums[id]) : undefined
+
+// ---- 5. 組成每個物品 ----
+const items = []
+for (const [id, q] of Object.entries(px)) {
+  if (!q.price) continue
+  const meta = info(id)
+  const b = block(q, sums[id])
   items.push({
     id, n: meta.name, en: meta.en, cat: meta.cat, catId: meta.catId, group: meta.group, ord: meta.ord,
     img: meta.icon,
-    div: +q.price.toPrecision(5), vol: Math.round(q.vol24), vol1: Math.round(q.vol1),
-    soldOut: q.soldOut || undefined, stock: q.soldOut ? undefined : q.stock,
-    ago: q.ago || undefined, range: q.range.map(r => +r.toPrecision(5)), volH: Math.round(q.volH), sellN: q.h.length,
-    d1: chg(vwap(s, 24, 48)), d7: chg(vwap(s, 144, 168)), sp,
-    // 主價格＝掛單賣參考價（同 POE1）：最近 6 個有成交的小時，每小時最高成交價的中位數；quick＝最低成交價的中位數
-    sell: +median(q.h.map(h => h[1])).toPrecision(5),
-    quick: +median(q.h.map(h => h[0])).toPrecision(5),
+    // 神聖石價放在最外層（清單、排序、熱門都用它），崇高石價（獨立市場）放 ex
+    ...b, div: b.price, price: undefined, vol: Math.round(q.vol24), vol1: Math.round(q.vol1),
+    ex: exBlock(id),
     unresolved: meta.unresolved || undefined,
   })
 }
@@ -188,7 +198,7 @@ for (const [i, d] of digests.entries()) for (const m of d.markets) if (m.league 
 items.unshift({
   id: DIVINE, n: '神聖石', en: 'Divine Orb', cat: divMeta.cat, catId: divMeta.catId, group: divMeta.group, ord: divMeta.ord,
   img: divMeta.icon, div: 1, base: true, vol: Math.round(divVol), vol1: Math.round(divVol1),
-  d1: null, d7: null, sp: Array(SPARK_POINTS).fill(1), sell: 1, quick: 1,
+  d1: null, d7: null, sp: Array(SPARK_POINTS).fill(1), sell: 1, quick: 1, ex: exBlock(DIVINE),
 })
 
 // 匯率（1 神聖 ＝ ? 崇高 / ? 混沌）＝各自神聖石價的倒數

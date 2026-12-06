@@ -181,10 +181,17 @@ select.sort{height:40px; border-radius:10px; border:1px solid var(--line2); back
 .sell b{color:var(--ink); font-weight:600}
 .sell .q{color:var(--ink3)}
 /* 展開明細 */
-.detail{flex-basis:100%; margin-top:8px; padding:12px 14px; border-top:1px dashed var(--line2); display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:12px; font-size:12.5px; color:var(--ink2)}
+.detail{flex-basis:100%; margin-top:8px; padding:12px 14px; border-top:1px dashed var(--line2); display:grid; grid-template-columns:repeat(auto-fill,minmax(130px,1fr)); gap:10px 12px; font-size:12.5px; color:var(--ink2)}
 .detail .k{color:var(--ink3); font-size:11px; margin-bottom:2px}
 .detail .v{color:var(--ink); font-variant-numeric:tabular-nums}
 .detail .wide{grid-column:1/-1}
+/* 明細分塊（神聖石價／崇高石價）：小標題＋分隔線 */
+.detail .sec{color:var(--ink); font-size:13px; padding-top:10px; border-top:1px solid var(--line)}
+.detail .sec:first-child{padding-top:0; border-top:0}
+.detail .sec:empty{padding-top:0}
+.detail .none{color:var(--ink3); padding-top:10px; border-top:1px solid var(--line)}
+.detail .none b{color:var(--ink2)}
+.detail .sub{color:var(--ink3); font-size:11.5px}
 .nw{white-space:nowrap}
 /* 明細走勢圖（同 POE1）：7 天每 6 小時一點，空白＝沒成交；下方日期軸 */
 .dspark svg{display:block; width:100%; height:56px; margin-top:4px; overflow:visible}
@@ -497,39 +504,43 @@ function filtered(){
     'd-desc':(a,b)=>P(b)-P(a), 'd-asc':(a,b)=>P(a)-P(b), 'e-desc':(a,b)=>P(b)-P(a), 'e-asc':(a,b)=>P(a)-P(b) }[sortKey]||((a,b)=>a.ord-b.ord);
   return r.sort(cmp);
 }
-// 明細的價格欄（同 POE1）：均價／區間／成交量是最近一次有成交的時段，在售是資料時間的狀況，各自標時段
-function detailPx(it){
-  const big=P(it)>=1, u=big?DIV:EX, m=big?1:RATE;
-  // 連 1 崇都不到的便宜物品寫成「1 崇 = N 個」，不用自己換算（同 POE1）
-  const cheap=!big&&P(it)*RATE<1, f=v=>cheap?`1${EX} = ${fmt(1/(v*m))} 個`:fmt(v*m)+u;
-  const rng=([a,b])=>a===b?f(a):cheap?`1${EX} = ${fmt(1/(b*m))}～${fmt(1/(a*m))} 個`:`${fmt(a*m)}～${fmt(b*m)}${u}`, num=([a,b])=>a===b?a.toLocaleString():`${a.toLocaleString()}～${b.toLocaleString()}`;
-  const hrs=`最近 ${it.sellN} 個有成交的小時`, note=odd(it.div,it.range), t=`（<span class="nw">${span(it.ago||0)}</span>）`;
-  const stock=it.soldOut?`<span class="warn">0 個（<span class="nw">${span(0)}</span> 沒有人在賣）</span>`:`${num(it.stock)} 個（<span class="nw">${span(0)}</span>${it.stock[0]===it.stock[1]?'':' 期間最少～最多'}）`;
-  return `<div><div class="k" title="${hrs}，每小時最高成交價的中位數：掛單願意等，大約賣得到這個價">掛單賣</div><div class="v">${f(it.sell)}</div></div>
-    <div><div class="k" title="${hrs}，每小時最低成交價的中位數：急著賣、直接賣給收購的人，大約只拿到這個價">急著賣</div><div class="v">${f(it.quick)}</div></div>
-    <div><div class="k">成交均價</div><div class="v">${f(it.div)}</div></div>
-    <div><div class="k">區間</div><div class="v">${rng(it.range)}${t}${note?`<br><span class="warn">${note}</span>`:''}</div></div>
-    <div><div class="k">成交</div><div class="v">${it.volH.toLocaleString()} 個${t}</div></div>
-    <div><div class="k">在售</div><div class="v">${stock}</div></div>`;
+// 明細：每種通貨一塊（同 POE1 的混沌石價／神聖石價 → POE2 是神聖石價／崇高石價），各自只用自己的實際成交，不互相換算。
+// 均價／區間／成交量是最近一次有成交的時段，在售是資料時間的狀況，各自標時段；不到 1 個通貨的寫成「1 神 = N 個」
+const UNITS={div:['神聖石','神',()=>DIV], ex:['崇高石','崇',()=>EX]};
+function pxBlock(q,k,it){
+  const [name,u1,ic]=UNITS[k], u=ic();
+  if(!q) return `<div class="wide none"><b>${name}價</b>：24 小時內沒有成交</div>`;
+  const cheap=q.price<1, one=v=>cheap?`1${u} = ${fmt(1/v)} 個`:fmt(v)+u;
+  const rng=([a,b])=>a===b?one(a):cheap?`1${u} = ${fmt(1/b)}～${fmt(1/a)} 個`:`${fmt(a)}～${fmt(b)}${u}`, num=([a,b])=>a===b?a.toLocaleString():`${a.toLocaleString()}～${b.toLocaleString()}`;
+  const hrs=`最近 ${q.sellN} 個有成交的小時`, note=odd(q.price,q.range), t=`（<span class="nw">${span(q.ago||0)}</span>）`;
+  const stock=q.soldOut?`<span class="warn">0 個（<span class="nw">${span(0)}</span> 沒有人在賣）</span>`:`${num(q.stock)} 個（<span class="nw">${span(0)}</span>${q.stock[0]===q.stock[1]?'':' 期間最少～最多'}）`;
+  return `<div class="wide sec"><b>${name}價</b></div>
+    <div><div class="k" title="${hrs}，每小時最高成交價的中位數：掛單願意等，大約賣得到這個價">掛單賣</div><div class="v">${one(q.sell)}</div></div>
+    <div><div class="k" title="${hrs}，每小時最低成交價的中位數：急著賣、直接賣給收購的人，大約只拿到這個價">急著賣</div><div class="v">${one(q.quick)}</div></div>
+    <div><div class="k">成交均價</div><div class="v">${one(q.price)}</div></div>
+    <div><div class="k">區間</div><div class="v">${rng(q.range)}${t}${note?`<br><span class="warn">${note}</span>`:''}</div></div>
+    <div><div class="k">成交</div><div class="v">${q.volH.toLocaleString()} 個${t}${k==='div'?`<br><span class="sub">24h ${(it.vol||0).toLocaleString()}・近1h ${(it.vol1||0).toLocaleString()}</span>`:''}</div></div>
+    <div><div class="k">在售</div><div class="v">${stock}</div></div>
+    <div class="wide"><div class="k" title="近 24 小時的成交均價，和前一天、一週前同樣 24 小時相比">漲跌</div><div class="v">${q.d1==null&&q.d7==null?'<span class="d flat">成交太少，不計算</span>':`比前一天 ${chgTxt(q.d1)}　比一週前 ${chgTxt(q.d7)}`}</div></div>
+    ${dspark(q.sp,u1,cheap)}`;
 }
 // 明細走勢圖（同 POE1）：7 天每 6 小時的成交均價（線往上＝變貴），沒成交的時段留空不連線
-function dspark(it){ const sp=it.sp||[], pts=sp.map((v,i)=>[i,v]).filter(p=>p[1]!=null); if(pts.length<2) return '';
+function dspark(sp,u,cheap){ sp=sp||[]; const pts=sp.map((v,i)=>[i,v]).filter(p=>p[1]!=null); if(pts.length<2) return '';
   const vs=pts.map(p=>p[1]), lo=Math.min(...vs), hi=Math.max(...vs), n=sp.length-1;
   const X=i=>(i/n*100).toFixed(1), Y=v=>(hi===lo?15:28-(v-lo)/(hi-lo)*26).toFixed(1);
   let d='', prev=-9; for(const [i,v] of pts){ d+=i===prev+1?`L${X(i)} ${Y(v)}`:`M${X(i)} ${Y(v)}l0 0`; prev=i; }
-  const md=t=>{const x=new Date(t); return `${x.getMonth()+1}/${x.getDate()}`;}, big=P(it)>=1, m=big?1:RATE, u=big?'神':'崇';
-  const rg=!big&&P(it)*RATE<1?`1 崇 = ${fmt(1/(hi*m))}～${fmt(1/(lo*m))} 個`:`${fmt(lo*m)}～${fmt(hi*m)} ${u}`;
+  const md=t=>{const x=new Date(t); return `${x.getMonth()+1}/${x.getDate()}`;};
+  const rg=cheap?`1 ${u} = ${fmt(1/hi)}～${fmt(1/lo)} 個`:`${fmt(lo)}～${fmt(hi)} ${u}`;
   return `<div class="wide dspark"><div class="k">7 天走勢　${rg}</div>
     <svg viewBox="0 0 100 30" preserveAspectRatio="none" aria-hidden="true"><path d="${d}"/></svg>
     <div class="ax"><span>${md(T.updated-(T.hist||168)*3.6e6)}</span><span>${md(T.updated)}</span></div></div>`; }
 function rowHtml(it){
   const det = expanded===it.id? `<div class="detail">
-    ${it.base?`<div><div class="k">神聖石</div><div class="v">1${DIV}（基準通貨）</div></div>`:detailPx(it)}
-    <div><div class="k" title="近 24 小時的成交均價，和前一天、一週前同樣 24 小時相比">漲跌</div><div class="v">${it.base?'—（基準通貨，不計漲跌）':it.d1==null&&it.d7==null?'<span class="d flat">成交太少，不計算</span>':`比前一天 ${chgTxt(it.d1)}<br>比一週前 ${chgTxt(it.d7)}`}</div></div>
-    <div><div class="k">成交量 24h / 近1h</div><div class="v">${(it.vol||0).toLocaleString()} / ${(it.vol1||0).toLocaleString()}</div></div>
+    ${it.base?'':pxBlock({...it,price:it.div},'div',it)}
+    ${it.id===EXID?'':pxBlock(it.ex,'ex',it)}
+    <div class="wide sec"></div>
     <div><div class="k">分類</div><div class="v">${it.group&&it.group!==it.cat?it.cat+' · '+it.group:it.cat}</div></div>
     <div class="wide"><div class="k">名稱</div><div class="v">${it.n}<button type="button" class="cp" data-copy="${escH(it.n)}">複製</button>${it.en&&it.en!==it.n?`<br>${it.en}<button type="button" class="cp" data-copy="${escH(it.en)}">複製</button>`:''}</div></div>
-    ${it.base?'':dspark(it)}
   </div>`:'';
   return `<div class="row ${it.soldOut?'soldout':''}" data-id="${it.id}">
     <div class="item"><div class="icon" style="--c:${CATC[it.catId]||'var(--accent)'}">${iconHtml(it)}</div>
