@@ -164,6 +164,7 @@ function block(q, s) {
   }) : null
   return {
     price: +q.price.toPrecision(5), soldOut: q.soldOut || undefined, stock: q.soldOut ? undefined : q.stock,
+    vol: Math.round(q.vol24), vol1: Math.round(q.vol1),
     ago: q.ago || undefined, range: q.range.map(r => +r.toPrecision(5)), volH: Math.round(q.volH), sellN: q.h.length,
     d1: chg(vwap(s, 24, 48)), d7: chg(vwap(s, 144, 168)), sp,
     // 掛單賣參考價（同 POE1）：最近 6 個有成交的小時，每小時最高成交價的中位數；quick＝最低成交價的中位數
@@ -175,17 +176,20 @@ const EXM = market(EXALT)
 const exBlock = id => EXM.px[id]?.price ? block(EXM.px[id], EXM.sums[id]) : undefined
 
 // ---- 5. 組成每個物品 ----
+// 神聖石或崇高石任一有成交就列出（同 POE1：混沌或神聖任一有成交就列）
 const items = []
-for (const [id, q] of Object.entries(px)) {
-  if (!q.price) continue
+for (const id of new Set([...Object.keys(px), ...Object.keys(EXM.px)])) {
+  if (id === DIVINE) continue // 本位另外處理
+  const q = px[id]?.price ? px[id] : null, ex = exBlock(id)
+  if (!q && !ex) continue
   const meta = info(id)
-  const b = block(q, sums[id])
+  // 神聖石價放在最外層（div 等欄位；只有崇高石成交的物品沒有 div），崇高石價（獨立市場）放 ex
+  const b = q ? { ...block(q, sums[id]), price: undefined } : { vol: ex.vol, vol1: ex.vol1 }
   items.push({
     id, n: meta.name, en: meta.en, cat: meta.cat, catId: meta.catId, group: meta.group, ord: meta.ord,
     img: meta.icon,
-    // 神聖石價放在最外層（清單、排序、熱門都用它），崇高石價（獨立市場）放 ex
-    ...b, div: b.price, price: undefined, vol: Math.round(q.vol24), vol1: Math.round(q.vol1),
-    ex: exBlock(id),
+    ...b, div: q ? +q.price.toPrecision(5) : undefined,
+    ex,
     unresolved: meta.unresolved || undefined,
   })
 }
@@ -203,10 +207,12 @@ items.unshift({
 
 // 匯率（1 神聖 ＝ ? 崇高 / ? 混沌）＝各自神聖石價的倒數
 const rateOf = metaId => { const it = items.find(i => i.id === metaId); return it?.div ? Math.round(1 / it.div) : null }
-const worth = it => (it.div || 0) * (it.vol || 0)      // 24h 神聖石成交總值（熱門排序）
-const worth1 = it => (it.div || 0) * (it.vol1 || 0)    // 近 1 小時
+// 熱門：神聖石市場＋崇高石市場的成交總值（崇高石部分用匯率換成神聖石，只用來排名；同 POE1 把神聖石換成混沌石排名）
+const RX = rateOf(EXALT) || 100
+const w = (it, k) => (it.div ? it.div * it[k] : 0) + (it.ex ? it.ex.price * it.ex[k] / RX : 0)
+const worth = it => w(it, 'vol'), worth1 = it => (it.div ? it.div * it.vol1 : 0) + (it.ex ? it.ex.price * it.ex.vol1 / RX : 0)
 const hot = [...items].filter(i => !i.base).sort((a, b) => worth(b) - worth(a)).slice(0, 30).map(i => i.id)
-const hot1 = [...items].filter(i => !i.base && i.vol1 > 0).sort((a, b) => worth1(b) - worth1(a)).slice(0, 30).map(i => i.id)
+const hot1 = [...items].filter(i => !i.base && worth1(i) > 0).sort((a, b) => worth1(b) - worth1(a)).slice(0, 30).map(i => i.id)
 
 // 分類清單：照官方 trade2 排序，只留有物品的；每類取「神聖石成交總值最高」的物品圖示當 icon
 const catOrder = {}; stat.result.forEach((g, i) => catOrder[g.id] = i)
@@ -228,5 +234,5 @@ const data = {
 fs.writeFileSync(path.join(here, 'data-poe2.js.tmp'), 'window.TW_DATA = ' + JSON.stringify(data))
 fs.renameSync(path.join(here, 'data-poe2.js.tmp'), path.join(here, 'data-poe2.js'))
 const unres = items.filter(i => i.unresolved).length
-console.log(`${league}：${items.length} 種有神聖石價，${cats.length} 分類，1 神聖 ≈ ${data.rateExalted} 崇高 / ${data.rateChaos} 混沌，` +
+console.log(`${league}：${items.length} 種（神聖石價 ${items.filter(i => i.div).length}、崇高石價 ${items.filter(i => i.ex).length}、只有崇高石 ${items.filter(i => !i.div).length}），${cats.length} 分類，1 神聖 ≈ ${data.rateExalted} 崇高 / ${data.rateChaos} 混沌，` +
   `未解析繁中 ${unres} 種（${(100 - unres / items.length * 100).toFixed(0)}% 已對照），資料到 ${new Date(data.updated).toLocaleString('zh-TW')}`)

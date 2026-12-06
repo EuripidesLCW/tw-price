@@ -157,6 +157,10 @@ select.sort{height:40px; border-radius:10px; border:1px solid var(--line2); back
 .cur{width:19px; height:19px; vertical-align:-4px; margin-left:3px}
 .u{font-size:.82em; margin-left:1px; font-weight:600}
 .price .p1.ex{color:var(--exc)}
+.price .p1.na{color:var(--ink3); font-weight:400}
+.price .p2.exonly{font-size:14px; font-weight:700; color:var(--exc)} /* 只有崇高石成交：崇高石價是主價格 */
+.price .p2.exonly.stale,.price .p2.exonly.out{color:var(--ink3)}
+.price .p2.exonly.out{text-decoration:line-through}
 /* 價格狀態（同 POE1）：灰＝較早時段的成交；刪除線＝最新一小時沒人在賣 */
 .price .p1.stale,.price .p1.out,.legend .stale,.legend .out{color:var(--ink3)}
 .price .p1.out,.legend .out{text-decoration:line-through; text-decoration-color:color-mix(in srgb,var(--ink3) 70%,transparent)}
@@ -404,7 +408,11 @@ let curCat="all", curHot="1", sortKey="game", scope="all", grouped=true, expande
 const fmt=n=> n>=1000? Math.round(n).toLocaleString() : n>=100? Math.round(n) : n>=10? n.toFixed(1) : n>=0.1? n.toFixed(2) : n.toPrecision(2);
 const EXID='Metadata/Items/Currency/CurrencyAddModToRare'; // 崇高石本身不用崇計價
 // 主價格＝掛單賣參考價（同 POE1）：最近幾個有成交的小時，每小時最高成交價的中位數
-const P=it=>it.sell??it.div;
+const P=it=>it.div!=null?it.sell:undefined;    // 神聖石參考價（沒有神聖石成交＝undefined）
+const E=it=>it.ex?.sell;                         // 崇高石參考價（崇高石市場的實際成交，不是換算）
+const M=it=>it.div!=null?it:it.ex;               // 清單上漲跌／走勢用的市場：有神聖石用神聖石，否則崇高石
+// 缺貨（同 POE1）：每個有成交的市場最新一小時都沒人在賣
+const allOut=it=>!it.base&&[it.div!=null?it:null,it.ex].filter(Boolean).every(q=>q.soldOut);
 // 時段：往前第 ago 個整點時段（0＝資料時間），例 14:00–15:00
 const hm=t=>new Date(t).toLocaleTimeString('zh-TW',{hour:'2-digit',minute:'2-digit',hour12:false});
 // 跨日時加日期（例 12/5 21:00–22:00），避免跟「更新於」的時間混淆
@@ -417,6 +425,8 @@ const pTitle=it=> `掛單賣參考價（最近 ${it.sellN} 個有成交的小時
 function priceHtml(it){
   if(it.base) return `<div class="p1">1.00${DIV}</div><div class="p2">= ${RATE}${EX}（基準）</div>`;
   if(it.id===EXID) return `<div class="p1">${fmt(1/RATE)}${DIV}</div><div class="p2">= 1.00${EX}</div>`;
+  if(it.div==null){ const q=it.ex, st=q.soldOut?' out':q.ago?' stale':''; // 只有崇高石成交：上排神聖石留空，下排是崇高石實際成交價
+    return `<div class="p1 na" title="24 小時內沒有神聖石成交">—${DIV}</div><div class="p2 exonly${st}" title="崇高石掛單賣參考價（最近 ${q.sellN} 個有成交的小時）${q.soldOut?`（${span(0)} 沒有人在賣）`:q.ago?`（${span(q.ago)} 的成交）`:''}">${fmt(q.sell)}${EX}</div>`; }
   const v=P(it), st=it.soldOut?' out':it.ago?' stale':'';
   return `<div class="p1${st}" title="${pTitle(it)}">${fmt(v)}${DIV}</div><div class="p2">≈ ${fmt(v*RATE)}${EX}</div>`;
 }
@@ -485,15 +495,17 @@ function sideArrows(){ const sl=$("#side"), max=sl.scrollWidth-sl.clientWidth;
 
 // ---- 篩選範圍 ----
 // 顯示範圍（同 POE1）：全部／有成交價＝24h 內有成交／近 1 小時在售＝有成交價且最新一小時有人掛賣
-function inScope(d){ if(scope==='traded') return d.vol>0; if(scope==='stock') return d.vol>0&&!d.soldOut; return true; }
+function inScope(d){ if(scope==='traded') return d.vol>0; if(scope==='stock') return d.vol>0&&!allOut(d); return true; }
 function updateCounts(){ // 數字跟著目前分類
   const cc=effCat(), hr=hotRank(), base=DATA.filter(d=>inCat(d,cc,hr));
   setTxt('n-traded', base.filter(d=>d.vol>0).length);
-  setTxt('n-stock', base.filter(d=>d.vol>0&&!d.soldOut).length);
+  setTxt('n-stock', base.filter(d=>d.vol>0&&!allOut(d)).length);
   setTxt('n-all', base.length);
 }
 
 // ---- 清單 ----
+// 依某種通貨的參考價排序（同 POE1）：沒有該通貨價格的永遠排最後；同價或都沒價保持遊戲順序
+const byPx=(f,dir)=>(a,b)=>{ const x=f(a), y=f(b); if(x==null||y==null) return (x==null)-(y==null)||a.ord-b.ord; return dir*(x-y)||a.ord-b.ord; };
 function filtered(){
   const q=$("#q").value.trim().toLowerCase();
   // 有搜尋字時搜全部分類（NN/g：預設全站搜尋，並標示範圍）
@@ -501,7 +513,7 @@ function filtered(){
   let r=DATA.filter(d=>(q||inCat(d,curCat,hr))&&inScope(d));
   if(q) r=r.filter(d=>d.n.toLowerCase().includes(q)||(d.en||'').toLowerCase().includes(q));
   const cmp={ 'game':hot?(a,b)=>hr.get(a.id)-hr.get(b.id):(a,b)=>a.ord-b.ord, // 排序選項同 POE1（神聖石／崇高石 高低）；崇高石價＝神聖石價×匯率，兩種排出來順序相同
-    'd-desc':(a,b)=>P(b)-P(a), 'd-asc':(a,b)=>P(a)-P(b), 'e-desc':(a,b)=>P(b)-P(a), 'e-asc':(a,b)=>P(a)-P(b) }[sortKey]||((a,b)=>a.ord-b.ord);
+    'd-desc':byPx(P,-1), 'd-asc':byPx(P,1), 'e-desc':byPx(E,-1), 'e-asc':byPx(E,1) }[sortKey]||((a,b)=>a.ord-b.ord);
   return r.sort(cmp);
 }
 // 明細：每種通貨一塊（同 POE1 的混沌石價／神聖石價 → POE2 是神聖石價／崇高石價），各自只用自己的實際成交，不互相換算。
@@ -536,19 +548,20 @@ function dspark(sp,u,cheap){ sp=sp||[]; const pts=sp.map((v,i)=>[i,v]).filter(p=
     <div class="ax"><span>${md(T.updated-(T.hist||168)*3.6e6)}</span><span>${md(T.updated)}</span></div></div>`; }
 function rowHtml(it){
   const det = expanded===it.id? `<div class="detail">
-    ${it.base?'':pxBlock({...it,price:it.div},'div',it)}
+    ${it.base?'':pxBlock(it.div!=null?{...it,price:it.div}:null,'div',it)}
     ${it.id===EXID?'':pxBlock(it.ex,'ex',it)}
     <div class="wide sec"></div>
     <div><div class="k">分類</div><div class="v">${it.group&&it.group!==it.cat?it.cat+' · '+it.group:it.cat}</div></div>
     <div class="wide"><div class="k">名稱</div><div class="v">${it.n}<button type="button" class="cp" data-copy="${escH(it.n)}">複製</button>${it.en&&it.en!==it.n?`<br>${it.en}<button type="button" class="cp" data-copy="${escH(it.en)}">複製</button>`:''}</div></div>
   </div>`:'';
-  return `<div class="row ${it.soldOut?'soldout':''}" data-id="${it.id}">
+  const mk=M(it)||{};
+  return `<div class="row ${allOut(it)?'soldout':''}" data-id="${it.id}">
     <div class="item"><div class="icon" style="--c:${CATC[it.catId]||'var(--accent)'}">${iconHtml(it)}</div>
-      <div class="nm"><b title="${it.n}">${it.n}${it.soldOut?'<span class="tag-sold" title="最新一小時沒有賣單；價格為最近一次實際成交">缺貨</span>':''}</b>${it.en&&it.en!==it.n?`<span>${it.en}</span>`:''}</div></div>
+      <div class="nm"><b title="${it.n}">${it.n}${allOut(it)?'<span class="tag-sold" title="最新一小時沒有賣單；價格為最近一次實際成交">缺貨</span>':''}</b>${it.en&&it.en!==it.n?`<span>${it.en}</span>`:''}</div></div>
     <div class="vol">${(it.vol||0).toLocaleString()}<small>近1h ${(it.vol1||0).toLocaleString()}</small></div>
-    <div class="sparkcell">${spark(it.sp, it.d7)}</div>
+    <div class="sparkcell">${mk.sp?spark(mk.sp, mk.d7):''}</div>
     <div class="price">${priceHtml(it)}</div>
-    <div class="chg">${it.base?'':`<div><span class="d7lbl">24h</span> ${chgTxt(it.d1)}</div><div><span class="d7lbl">7天</span> ${chgTxt(it.d7)}</div>`}</div>
+    <div class="chg">${it.base?'':`<div><span class="d7lbl">24h</span> ${chgTxt(mk.d1)}</div><div><span class="d7lbl">7天</span> ${chgTxt(mk.d7)}</div>`}</div>
     ${det}
   </div>`;
 }
