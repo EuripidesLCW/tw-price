@@ -39,14 +39,21 @@ jobs:
       # 過去的小時資料不會變，快取起來每次只需抓新的那一兩小時
       - uses: actions/cache@v4
         with:
-          path: cache
+          path: |
+            cache
+            poe2/cache
           key: tw-cache-${{ github.run_id }}
           restore-keys: tw-cache-
       - run: node price.mjs --no-open
+      # POE2（/poe2/）：台服 API 停擺時只跳過 POE2，沿用 repo 裡上一份 data-poe2.js，不擋 POE1 發布
+      - name: Build POE2 prices
+        run: node poe2/price-poe2.mjs --no-open
+        continue-on-error: true
       # 小程式：原始碼與編好的 exe 都在 app/（exe 由 app/build-exe.cmd 以 Windows 內建編譯器產生）
       # app-version.json：小程式的自動更新會讀它（版本號取自原始碼的 Version 常數，校驗碼由 exe 算出，簽章由發布者本機產生）
       - run: |
           mkdir _site && cp index.html data.js filter.html filter.js pob-data.js app/TwPriceOverlay.exe _site/
+          mkdir _site/poe2 && cp poe2/index.html poe2/data-poe2.js _site/poe2/
           # 網站版本＝最新一次程式碼提交（每小時更新資料不算新版本）：寫進頁面，頁面再跟 version.json 比對，告訴使用者是不是最新版
           v=$(git log -1 --format=%h); vt=$(git log -1 --format=%ct)
           sed -i "s/__VERT__/$vt/g; s/__VER__/$v/g" _site/index.html _site/filter.html

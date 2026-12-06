@@ -2,7 +2,10 @@
 cache/
 data.js
 data.js.tmp
-index.html
+/index.html
+# POE2（/poe2/）：快取與暫存檔；poe2/data-poe2.js 要進版控，當雲端抓價失敗時的備援
+poe2/cache/
+poe2/*.tmp
 # 只在這台電腦用的啟動檔
 台服通貨價格.cmd
 台服通貨價格 疊加.cmd
