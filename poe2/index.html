@@ -134,8 +134,9 @@ select.sort{height:40px; border-radius:10px; border:1px solid var(--line2); back
 .seg button.on{background:var(--accent); color:#06121a; font-weight:700}
 
 /* ---------- 價格表 ---------- */
-.listhead{display:flex; align-items:center; gap:14px; padding:9px 14px; font-size:11.5px; color:var(--ink3); letter-spacing:.5px; border-bottom:1px solid var(--line)}
-.c-item{flex:1; min-width:0} .c-vol{width:84px; text-align:right} .c-spark{width:96px; text-align:center} .c-price{width:140px; text-align:right} .c-chg{width:96px; text-align:right}
+.listhead{display:flex; align-items:center; gap:14px; padding:9px 15px; font-size:11.5px; color:var(--ink3); letter-spacing:.5px; border-bottom:1px solid var(--line)}
+/* 欄寬要和 .row 各欄一致；加 .listhead 前綴才蓋得過上面 button 的 all:unset（否則按鈕縮成文字寬，表頭對不齊）*/
+.listhead .c-item{flex:1; min-width:0} .listhead .c-vol{flex:0 0 auto; width:84px; text-align:right} .listhead .c-spark{flex:0 0 auto; width:96px; text-align:center} .listhead .c-price{flex:0 0 auto; width:140px; text-align:right} .listhead .c-chg{flex:0 0 auto; width:96px; text-align:right}
 .grp{font-family:var(--serif); font-size:13px; color:var(--accent); margin:16px 0 4px; padding-left:2px; display:flex; align-items:center; gap:9px}
 .grp .gn{color:var(--ink3); font-variant-numeric:tabular-nums; font-size:12px; font-family:var(--sans)}
 .grp::after{content:""; flex:1; height:1px; background:var(--line)}
@@ -167,7 +168,8 @@ select.sort{height:40px; border-radius:10px; border:1px solid var(--line2); back
 .p2 .cur,.ch .cur{width:13px; height:13px; vertical-align:-2px; margin-left:2px}
 .chg{width:96px; flex:0 0 auto; text-align:right; font-variant-numeric:tabular-nums; font-size:12.5px}
 .chg .d{display:inline}
-.chg>div{white-space:nowrap}
+.chg>div{white-space:nowrap; display:flex; justify-content:flex-end; gap:6px}
+.chg .d7lbl{margin-right:auto} /* 標籤靠左、數值靠右；只有數值時也靠右 */
 .chg .d7lbl{color:var(--ink3); font-size:11px}
 .up{color:var(--up)} .down{color:var(--down)} .flat{color:var(--ink3)}
 .sparkcell{width:96px; flex:0 0 auto; display:flex; align-items:center}
@@ -232,8 +234,12 @@ footer b{color:var(--ink2)}
   .sarr.r{right:0; justify-content:flex-end; padding-right:2px; background:linear-gradient(270deg,var(--bg) 45%,transparent)}
   .sarr span{display:grid; place-items:center; width:28px; height:28px; border-radius:50%; background:var(--panel3); border:1px solid var(--line2)}
   /* 手機：分類列固定在標題下，篩選區滑出畫面後用底部面板開啟 */
-  .side{position:sticky; top:var(--hh,57px); z-index:30; padding:8px 0 6px; background:var(--bg); box-shadow:0 0 0 100vmax var(--bg), 0 1px 0 100vmax var(--line); clip-path:inset(0 -100vmax -1px)}
+  /* 滿版底色用偽元素往左右各延伸 .wrap 的 18px 內距；不用「超大 box-shadow＋clip-path」——
+     iOS Safari 對黏住（sticky）的元素會忽略 clip-path，整片同色陰影蓋住清單，看起來像資料全部不見 */
+  .side{position:sticky; top:var(--hh,57px); z-index:30; padding:8px 0 6px; background:var(--bg)}
+  .side::before{content:""; position:absolute; inset:0 -18px; z-index:-1; background:var(--bg); border-bottom:1px solid var(--line)}
   .league{padding:0 2px 6px; font-size:14px}
+  #league{white-space:nowrap}
   .fbtn{display:none; align-items:center; gap:5px; margin-left:8px; height:38px; max-width:150px; padding:0 13px; border-radius:999px; border:1px solid var(--accent2); background:var(--panel2); color:var(--accent); font:600 13px var(--sans); cursor:pointer}
   .fbtn i{font-style:normal; display:none; width:7px; height:7px; border-radius:50%; background:var(--gold)}
   .fbtn.dirty i{display:inline-block}
@@ -273,7 +279,7 @@ footer b{color:var(--ink2)}
   .nm b{white-space:normal; line-height:1.3}
   .nm>span{display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
   .price{width:auto; margin-left:auto}
-  .chg{width:auto; min-width:60px}
+  .chg{width:80px}
   .meta .hidem{display:none}
   .brand{font-size:17px}
   /* 觸控目標 ≥40px（WCAG 2.5.5 建議 44px） */
