@@ -337,13 +337,12 @@ footer b{color:var(--ink2)}
       </div>
       <select class="sort" id="sort" autocomplete="off">
         <option value="game">遊戲順序</option>
-        <option value="price-desc">價格 高→低</option>
-        <option value="price-asc">價格 低→高</option>
-        <option value="d1">24h 漲幅</option>
-        <option value="d7">7 天漲幅</option>
-        <option value="vol">24h 成交量</option>
+        <option value="d-desc">神聖石 高→低</option>
+        <option value="d-asc">神聖石 低→高</option>
+        <option value="e-desc">崇高石 高→低</option>
+        <option value="e-asc">崇高石 低→高</option>
       </select>
-      <label class="grpchk" title="只在「遊戲順序」時分組；其他排序會整份清單一起排"><input type="checkbox" id="grp" autocomplete="off" checked><span id="grpl">依小分類分組</span></label>
+      <label class="grpchk" title="依遊戲的小分類分段；選了排序就在每個小分類裡排"><input type="checkbox" id="grp" autocomplete="off" checked><span id="grpl">依小分類分組</span></label>
       <div class="sheetcats"><div class="sclbl">分類</div><div id="sheetcats"></div></div>
       <div class="pastehint" id="clip" role="status" aria-live="polite">💡 遊戲裡 <kbd>Ctrl+C</kbd> 複製物品，切回本頁 <kbd>Ctrl+V</kbd> 直接跳到它的價格</div>
     </div>
@@ -353,10 +352,10 @@ footer b{color:var(--ink2)}
     <div class="legend">價格＝掛單賣參考價 · <span class="stale">灰色</span> 較早時段的成交 · <span class="tag-sold">缺貨</span><span class="out">刪除線</span> 沒人掛賣，取最近成交價 · <span style="color:var(--up)">紅▲漲</span> <span style="color:var(--down)">綠▼跌</span></div>
     <div class="listhead">
       <span class="c-item">物品</span>
-      <button class="c-vol" data-sort="vol">24h 成交</button>
+      <span class="c-vol">24h 成交</span>
       <span class="c-spark">7 天走勢</span>
       <button class="c-price" data-sort="price">價格</button>
-      <button class="c-chg" data-sort="d1">24h / 7天</button>
+      <span class="c-chg">24h / 7天</span>
     </div>
     <div id="list"></div>
 
@@ -494,8 +493,8 @@ function filtered(){
   const hr=hotRank(), hot=!q&&curCat==='hot';
   let r=DATA.filter(d=>(q||inCat(d,curCat,hr))&&inScope(d));
   if(q) r=r.filter(d=>d.n.toLowerCase().includes(q)||(d.en||'').toLowerCase().includes(q));
-  const cmp={ 'game':hot?(a,b)=>hr.get(a.id)-hr.get(b.id):(a,b)=>a.ord-b.ord, 'price-desc':(a,b)=>P(b)-P(a), 'price-asc':(a,b)=>P(a)-P(b),
-    'd1':(a,b)=>(b.d1??-999)-(a.d1??-999), 'd7':(a,b)=>(b.d7??-999)-(a.d7??-999), 'vol':(a,b)=>(b.vol||0)-(a.vol||0) }[sortKey];
+  const cmp={ 'game':hot?(a,b)=>hr.get(a.id)-hr.get(b.id):(a,b)=>a.ord-b.ord, // 排序選項同 POE1（神聖石／崇高石 高低）；崇高石價＝神聖石價×匯率，兩種排出來順序相同
+    'd-desc':(a,b)=>P(b)-P(a), 'd-asc':(a,b)=>P(a)-P(b), 'e-desc':(a,b)=>P(b)-P(a), 'e-asc':(a,b)=>P(a)-P(b) }[sortKey]||((a,b)=>a.ord-b.ord);
   return r.sort(cmp);
 }
 // 明細的價格欄（同 POE1）：均價／區間／成交量是最近一次有成交的時段，在售是資料時間的狀況，各自標時段
@@ -547,12 +546,12 @@ function renderList(){
   const q=$("#q").value.trim(), esc=t=>t.replace(/[&<>"]/g,c=>`&#${c.charCodeAt(0)};`);
   const hotView=effCat()==='hot';
   $("#sort").options[0].text=hotView?'排名順序':'遊戲順序';
-  $("#grp").disabled=hotView||sortKey!=='game'; $("#grpl").textContent=$("#grp").disabled?'依小分類分組（'+(hotView?'熱門':'排序時')+'不分組）':'依小分類分組';
+  $("#grp").disabled=hotView; $("#grpl").textContent=hotView?'依小分類分組（熱門不分組）':'依小分類分組';
   const tf=t=>new Date(t).toLocaleString('zh-TW',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'});
   const hint=q?`<div class="scopehint">在<b>全部分類</b>找「${esc(q)}」：${r.length} 項</div>`
     : hotView?`<div class="hotbar"><div class="seg">${[['1','近 1 小時'],['24','近 24 小時']].map(([k,l])=>`<button class="${k===curHot?'on':''}" data-hot="${k}">${l}</button>`).join('')}</div><span class="cap">${tf(T.updated-(curHot==='1'?1:24)*3.6e6)}–${tf(T.updated)} 成交總值（神聖石）${hotIds().length>=30?'前 30 名':`排名，共 ${hotIds().length} 項有成交`}</span></div>`:'';
   if(!r.length){ $("#list").innerHTML=hint+`<div class="empty">查無結果${scope!=='all'?'，可試試範圍「全部」':''}</div>`; return; }
-  if(grouped&&sortKey==='game'&&!hotView){ // 分組只配遊戲順序；其他排序整份一起排，避免看起來排錯
+  if(grouped&&!hotView){ // 分組時在每個小分類裡套用排序（同 POE1）：r 已排好，分組保留組內順序
     const map=new Map();
     for(const it of r){ if(!map.has(it.group)) map.set(it.group,[]); map.get(it.group).push(it); }
     // 小分類依其最小 ord 排序（遊戲順序）
@@ -588,10 +587,10 @@ $("#q").addEventListener('input',()=>{ $("#clr").style.display=$("#q").value?'bl
 $("#clr").addEventListener('click',()=>{ $("#q").value=''; $("#clr").style.display='none'; updateCounts(); renderSide(); renderList(); save(); });
 $("#sort").addEventListener('change',e=>setSort(e.target.value));
 function setSort(k){ sortKey=k; $("#sort").value=k;
-  document.querySelectorAll('.listhead button').forEach(b=>{const on=b.dataset.sort===k||(b.dataset.sort==='price'&&k.startsWith('price')); b.classList.toggle('on',on); b.dataset.dir=k==='price-asc'?'↑':'↓';});
+  document.querySelectorAll('.listhead button').forEach(b=>{b.classList.toggle('on',k!=='game'); b.dataset.dir=k.endsWith('asc')?'↑':'↓';});
   try{localStorage.setItem('poe2Sort',k)}catch{} renderList(); markDirty(); save(); }
-/* 桌面：點表頭排序（價格再點一次切換高低） */
-document.querySelectorAll('.listhead button').forEach(b=>b.addEventListener('click',()=>{const k=b.dataset.sort; setSort(k==='price'?(sortKey==='price-desc'?'price-asc':'price-desc'):(sortKey===k?'game':k));}));
+/* 桌面：點「價格」表頭排序：高→低 → 低→高 → 遊戲順序 */
+document.querySelectorAll('.listhead button').forEach(b=>b.addEventListener('click',()=>setSort(sortKey==='d-desc'?'d-asc':sortKey==='d-asc'?'game':'d-desc')));
 $("#grp").addEventListener('change',e=>{grouped=e.target.checked; try{localStorage.setItem('grouped',grouped?'1':'0')}catch{} renderList(); save();});
 $("#scope").addEventListener('click',e=>{const b=e.target.closest('button'); if(!b)return; setScope(b.dataset.s); save();});
 function setScope(v){ scope=v; try{localStorage.setItem('mode',v==='stock'?'buyable':v)}catch{} document.querySelectorAll('#scope button').forEach(x=>x.classList.toggle('on',x.dataset.s===v)); renderSide(); renderList(); }
