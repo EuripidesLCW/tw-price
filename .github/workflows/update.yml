@@ -53,7 +53,7 @@ jobs:
       # app-version.json：小程式的自動更新會讀它（版本號取自原始碼的 Version 常數，校驗碼由 exe 算出，簽章由發布者本機產生）
       - run: |
           mkdir _site && cp index.html data.js filter.html filter.js pob-data.js app/TwPriceOverlay.exe _site/
-          mkdir _site/poe2 && cp poe2/index.html poe2/data-poe2.js _site/poe2/
+          mkdir _site/poe2 && cp poe2/index.html poe2/data-poe2.js poe2/desc-poe2.js _site/poe2/
           # 網站版本＝最新一次程式碼提交（每小時更新資料不算新版本）：寫進頁面，頁面再跟 version.json 比對，告訴使用者是不是最新版
           v=$(git log -1 --format=%h); vt=$(git log -1 --format=%ct)
           sed -i "s/__VERT__/$vt/g; s/__VER__/$v/g" _site/index.html _site/filter.html

@@ -212,6 +212,18 @@ select.sort{height:40px; border-radius:10px; border:1px solid var(--line2); back
 .row.justcopied{animation:clipflash 1.3s ease-out}
 .pastehint b{color:var(--ink); font-weight:600}
 .pastehint.miss b{color:var(--ink2); font-weight:400}
+/* 物品敘述（流亡2編年史）：桌面滑過名稱跳出卡片；明細裡可展開 */
+.tip{position:fixed; z-index:80; width:max-content; max-width:min(340px,calc(100vw - 24px)); padding:10px 13px 9px; background:var(--panel2); border:1px solid var(--line2); border-radius:10px; box-shadow:0 10px 30px rgba(0,0,0,.45); font-size:12.5px; line-height:1.55; color:var(--ink2); pointer-events:none; opacity:0; transform:translateY(4px); transition:opacity .12s,transform .12s}
+.tip.show{opacity:1; transform:none}
+.tip .tn{font-family:var(--serif); font-size:14.5px; color:var(--gold); margin-bottom:4px}
+.dl.p,.dl.r{color:var(--ink3)} .dl.m{color:#8fb3e8} .dl.d{color:var(--ink2)} .dl.f{color:var(--gold); font-style:italic}
+html[data-theme="light"] .dl.m{color:#2a5d9f}
+.tip hr,.descbox hr{border:0; border-top:1px solid var(--line); margin:6px 0}
+.tip .src{margin-top:7px; font-size:10.5px; color:var(--ink3)}
+.nm b.hasdesc{cursor:help; text-decoration:underline dotted color-mix(in srgb,var(--ink3) 60%,transparent); text-underline-offset:3px}
+.descbox summary{cursor:pointer; color:var(--accent); font-size:12.5px; font-weight:600; padding:4px 0}
+.descbox .dbody{margin-top:6px; padding:9px 11px; border:1px solid var(--line); border-radius:8px; background:var(--panel2); font-size:12.5px; line-height:1.55}
+.descbox .src{margin-top:6px; font-size:11px; color:var(--ink3)} .descbox .src a{color:var(--accent)}
 /* 回到頂端（同 POE1）：捲超過一個畫面高才出現 */
 .totop{position:fixed; right:16px; bottom:16px; z-index:40; width:46px; height:46px; border-radius:50%; border:1px solid var(--accent); background:var(--panel2); color:var(--accent); font:inherit; font-size:11.5px; font-weight:700; line-height:1.15; cursor:pointer; box-shadow:0 4px 14px rgba(0,0,0,.35); opacity:0; pointer-events:none; transform:translateY(8px); transition:opacity .2s,transform .2s}
 .totop.show{opacity:1; pointer-events:auto; transform:none}
@@ -336,6 +348,7 @@ footer b{color:var(--ink2)}
 
 <div class="backdrop" id="backdrop"></div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
+<div class="tip" id="tip" aria-hidden="true"></div>
 <button type="button" class="totop" id="totop" aria-label="回到頁面最上面">▲<br>頂端</button>
 <main class="wrap app">
   <!-- 左側分類側欄 -->
@@ -393,7 +406,7 @@ footer b{color:var(--ink2)}
     <footer>
       資料來源：POE2 台服遊戲內通貨交換官方每小時成交摘要（<b>webtw.poecdn.com</b>），每 20 分鐘自動更新。<b>神聖石本位</b>——價格是「掛單賣參考價」——最近 6 個有成交的小時裡，每小時賣家賣到的最高價取中位數（只用實際成交，不跨幣換算）；下排崇高石：崇高石市場有成交就是實際成交價，沒有就以匯率換算並標「≈」（1 神聖 ≈ <span id="rateEx2">—</span> 崇高）。24 小時內沒成交的物品列出 7 天內最近一次成交，標「幾小時前／幾天前」。<br>
       分類依官方 trade2 交易站分組；小分類由物品類型細分。漲跌採台股慣例：<span style="color:var(--up)">紅▲漲</span>、<span style="color:var(--down)">綠▼跌</span>。
-      <div class="note">物品名稱與圖示取自官方台服交易站；少數新物品暫時顯示英文，開服後補齊。</div>
+      <div class="note">物品名稱與圖示取自官方台服交易站，官方資料缺的少數物品用流亡2編年史的譯名。物品敘述取自 <a href="https://poe2db.tw/tw/" target="_blank" rel="noopener">流亡2編年史（poe2db.tw）</a>，內容採 <a href="https://creativecommons.org/licenses/by-nc-sa/3.0/" target="_blank" rel="noopener">CC BY-NC-SA 3.0</a> 授權。</div>
     </footer>
   </section>
 </main>
@@ -577,6 +590,28 @@ function dspark(sp,u){ sp=sp||[]; const pts=sp.map((v,i)=>[i,v]).filter(p=>p[1]!
   return `<div class="wide dspark"><div class="k">7 天走勢　${rg}</div>
     <svg viewBox="0 0 100 30" preserveAspectRatio="none" aria-hidden="true"><path d="${d}"/></svg>
     <div class="ax"><span>${md(T.updated-(T.hist||168)*3.6e6)}</span><span>${md(T.updated)}</span></div></div>`; }
+// ---- 物品敘述（流亡2編年史）：desc-poe2.js 另外載入一次（內容不會變，不跟著每 2 分鐘的價格更新重抓） ----
+const DESC=()=>window.TW_DESC||{};
+const descHtml=d=>d.map(([t,x])=>t==='-'?'<hr>':`<div class="dl ${t}">${escH(x).replace(/\n/g,'<br>')}</div>`).join('');
+const pdbUrl=s=>'https://poe2db.tw/tw/'+encodeURIComponent(s);
+function descBox(it){ const x=DESC()[it.id]; if(!x) return '';
+  return `<details class="wide descbox"><summary>物品敘述</summary><div class="dbody">${descHtml(x.d)}</div>
+    <div class="src">資料來源：<a href="${pdbUrl(x.s)}" target="_blank" rel="noopener">流亡2編年史 ↗</a>（CC BY-NC-SA 3.0）</div></details>`; }
+(function(){ const sc=document.createElement('script'); sc.src='desc-poe2.js?d='+Math.floor(Date.now()/864e5); sc.async=true;
+  sc.onload=()=>{ if(DATA.length) renderList(); }; document.head.append(sc); })();
+// 滑鼠滑過物品名稱跳出敘述卡片；只認滑鼠（觸控點一下也會觸發 pointerover，手機改在明細裡展開），觸控筆電接滑鼠也能用
+{
+  const tip=$("#tip");
+  const hideTip=()=>tip.classList.remove('show');
+  $("#list").addEventListener('pointerover',e=>{ if(e.pointerType!=='mouse') return; const b=e.target.closest('.nm b'); if(!b) return;
+    const it=byId[b.closest('.row')?.dataset.id], x=it&&DESC()[it.id]; if(!x){ hideTip(); return; }
+    tip.innerHTML=`<div class="tn">${escH(it.n)}</div>${descHtml(x.d)}<div class="src">資料來源：流亡2編年史</div>`;
+    const r=b.getBoundingClientRect(), w=tip.offsetWidth, h=tip.offsetHeight;
+    const left=Math.min(Math.max(8,r.left), innerWidth-w-8), top=r.bottom+8+h>innerHeight? Math.max(8,r.top-h-8) : r.bottom+8;
+    tip.style.left=left+'px'; tip.style.top=top+'px'; tip.classList.add('show'); });
+  $("#list").addEventListener('pointerout',e=>{ if(e.target.closest('.nm b')&&!e.relatedTarget?.closest?.('.nm b')) hideTip(); });
+  addEventListener('scroll',hideTip,{passive:true});
+}
 function rowHtml(it){
   const det = expanded===it.id? `<div class="detail">
     ${it.base?'':pxBlock(it.div!=null?{...it,price:it.div}:null,'div',it)}
@@ -584,12 +619,13 @@ function rowHtml(it){
     <div class="wide sec"></div>
     <div><div class="k">分類</div><div class="v">${escH(it.group&&it.group!==it.cat?it.cat+' · '+it.group:it.cat)}</div></div>
     <div class="wide"><div class="k">名稱</div><div class="v">${escH(it.n)}<button type="button" class="cp" data-copy="${escH(it.n)}">複製</button>${it.en&&it.en!==it.n?`<br>${escH(it.en)}<button type="button" class="cp" data-copy="${escH(it.en)}">複製</button>`:''}</div></div>
+    ${descBox(it)}
     <div class="wide foldrow"><button type="button" class="cp fold" data-fold>收起 ▲</button></div>
   </div>`:'';
   const mk=M(it)||{}, ag=it.base?0:mk.ago||0;
   return `<div class="row${thin(it)?' thin':''}" data-id="${it.id}">
     <div class="item"><div class="icon" style="--c:${CATC[it.catId]||'var(--accent)'}">${iconHtml(it)}</div>
-      <div class="nm"><b title="${escH(it.n)}">${escH(it.n)}${ag?`<span class="tag-age" title="最近一次成交在 ${span(ag)}">${agoTxt(ag)}</span>`:''}</b>${it.en&&it.en!==it.n?`<span>${escH(it.en)}</span>`:''}</div></div>
+      <div class="nm"><b${DESC()[it.id]?' class="hasdesc"':` title="${escH(it.n)}"`}>${escH(it.n)}${ag?`<span class="tag-age"${DESC()[it.id]?'':` title="最近一次成交在 ${span(ag)}"`}>${agoTxt(ag)}</span>`:''}</b>${it.en&&it.en!==it.n?`<span>${escH(it.en)}</span>`:''}</div></div>
     <div class="vol">${V(it,'vol').toLocaleString()}<small>近1h ${V(it,'vol1').toLocaleString()}</small></div>
     <div class="sparkcell">${mk.sp?spark(mk.sp, mk.d7):''}</div>
     <div class="price">${priceHtml(it)}</div>

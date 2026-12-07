@@ -231,6 +231,77 @@ for (const catId of [...new Set(items.map(i => i.catId))].sort((a, b) => (catOrd
   cats.push({ k: catId, name: inCat[0].cat, icon, n: inCat.length })
 }
 
+// ---- 6. 物品敘述：流亡2編年史（poe2db.tw，內容採 CC BY-NC-SA 3.0，頁面標示來源）----
+//   編年史不允許別的網域在瀏覽器裡直接讀，所以在這裡（雲端）抓好存成 desc-poe2.js，頁面開啟時載入一次。
+//   敘述不會變：每個物品只抓一次；抓不到的 7 天後再試。每次最多抓 DESC_MAX 頁、間隔 0.3 秒，避免對編年史造成負擔。
+const DESC_MAX = 60
+const descCache = path.join(cache, 'desc-poe2.json'), descOut = path.join(here, 'desc-poe2.js')
+let descs = {}
+try { descs = JSON.parse(fs.readFileSync(descCache, 'utf8')) } catch { // 雲端快取不見或壞掉：用 repo 裡上一份當底，不用整批重抓
+  try { const j = fs.readFileSync(descOut, 'utf8'); for (const [id, v] of Object.entries(JSON.parse(j.slice(j.indexOf('{'))))) descs[id] = { t: Date.now(), n: '', ...v } } catch {}
+}
+// 頁面網址：英文名去掉撇號、空白換底線、拿掉「(Level N)」（例 Omen of Refreshment → Omen_of_Refreshment）
+const pdbSlug = en => en.replace(/\s*\(Level \d+\)$/, '').replace(/['’]/g, '').trim().replace(/\s+/g, '_')
+// 從頁面取出物品卡片（newItemPopup），轉成 [類型, 文字]：p 屬性、r 需求、m 詞條、d 說明、f 風味文字、- 分隔線
+const POP_T = [['property', 'p'], ['requirements', 'r'], ['implicitMod', 'm'], ['explicitMod', 'm'], ['bondedMod', 'm'], ['enchantMod', 'm'],
+  ['separator', '-'], ['secDescrText', 'd'], ['descrText', 'd'], ['fst-italic', 'd'], ['flavourText', 'f']]
+const unesc = t => t.replace(/&nbsp;/g, ' ').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#0?39;/g, "'").replace(/&#(\d+);/g, (_, n) => String.fromCharCode(+n)).replace(/&amp;/g, '&')
+function parsePopup(html, name, en) {
+  const segs = []
+  for (const m of html.matchAll(/<div class="newItemPopup[^"]*"/g)) {
+    const re = /<\/?div\b[^>]*>/g; re.lastIndex = m.index; let depth = 0, d
+    while ((d = re.exec(html))) { depth += d[0][1] === '/' ? -1 : 1; if (!depth) break }
+    if (d) segs.push(html.slice(m.index, re.lastIndex))
+  }
+  // 一頁可能有好幾張卡片：先用繁中名找，再用卡片底部的英文名找；都對不到才拿第一張（這時不採用它的名稱）
+  const lcOf = x => unesc(x.match(/class="lc">([^<]*)</)?.[1] || '').trim()
+  const hit = segs.find(x => lcOf(x) === name) || (en && segs.find(x => unesc(x.replace(/<[^>]+>/g, '\n')).split('\n').some(l => l.trim() === en)))
+  const seg = hit || segs[0]
+  if (!seg) return null
+  const body = seg.slice(Math.max(0, seg.indexOf('<div class="content">')))
+    .replace(/<div class="([^"]*)"[^>]*>/g, (_, c) => { const t = POP_T.find(([k]) => c.split(/\s+/).includes(k) || (k === 'fst-italic' && c.includes(k))); return t ? `\u0001${t[1]}\u0002` : '' })
+    .replace(/<br\s*\/?>/g, '\n').replace(/<[^>]+>/g, '')
+  const out = []
+  for (const chunk of unesc(body).split('\u0001')) {
+    const [type, raw = ''] = chunk.split('\u0002'); if (!POP_T.some(([, t]) => t === type)) continue
+    const text = raw.split('\n').map(l => l.replace(/\s+/g, ' ').trim()).filter(Boolean).join('\n')
+    if (type === '-') { if (out.length && out.at(-1)[0] !== '-') out.push(['-']) } else if (text) out.push([type, text.slice(0, 600)])
+  }
+  while (out.at(-1)?.[0] === '-') out.pop()
+  return out.length ? { n: hit ? lcOf(seg) : '', d: out } : null
+}
+// 總時間上限 60 秒、單頁 10 秒：編年史很慢或卡住時也不會拖住價格更新
+let descFetched = 0
+const descDeadline = Date.now() + 60e3
+for (const it of items) {
+  const c = descs[it.id]
+  // 已抓到就不再抓（英文名物品要試過拿編年史繁中名才算完成，n 是 '' 表示試過但沒有）；沒抓到的 7 天後再試
+  if (c && ((c.d && (!it.unresolved || c.n != null)) || (!c.d && Date.now() - c.t < 7 * 864e5))) continue
+  if (descFetched >= DESC_MAX || Date.now() > descDeadline || !it.en) continue
+  descFetched++
+  const slug = pdbSlug(it.en)
+  let pp = null
+  try {
+    const r = await fetch('https://poe2db.tw/tw/' + encodeURIComponent(slug), { headers: UA, signal: AbortSignal.timeout(10000) })
+    if (r.ok) pp = parsePopup(await r.text(), it.n, it.en)
+  } catch {}
+  // 這次沒抓到時，保留之前抓到的內容，不要蓋成空的
+  descs[it.id] = pp ? { t: Date.now(), s: slug, n: pp.n, d: pp.d } : c?.d ? { ...c, t: Date.now(), n: c.n ?? '' } : { t: Date.now(), s: slug, d: null }
+  await new Promise(r => setTimeout(r, 300))
+}
+// 輸出前清掉卡片底部的英文名、每個通貨都一樣的「按住 Shift 點擊以分開堆疊」
+const descClean = (d, en) => d.map(([t, x]) => [t, x && x.split('\n').filter(l => l !== en && !/^按住 Shift 點擊以分開堆疊$/.test(l)).join('\n')])
+  .filter(([t, x]) => t === '-' || x).filter((e, i, a) => !(e[0] === '-' && (i === 0 || a[i - 1][0] === '-' || i === a.length - 1)))
+// 官方繁中資料缺的物品：用編年史的繁中名（專案規定 POE2 名詞以編年史為準）
+//   有等級的（例 Level 19）共用同一頁，名稱不帶等級，不採用
+const pdbName = new Set()
+for (const it of items) if (it.unresolved && descs[it.id]?.n && !/\(Level \d+\)/.test(it.en)) { it.n = descs[it.id].n; it.unresolved = undefined; pdbName.add(it.id) }
+// n 只給「名稱取自編年史」的物品（雲端快取不見時，從這份還原名稱）
+const descHit = Object.fromEntries(items.filter(i => descs[i.id]?.d).map(i => [i.id, { s: descs[i.id].s, ...(pdbName.has(i.id) && { n: descs[i.id].n }), d: descClean(descs[i.id].d, i.en) }]))
+fs.writeFileSync(descCache + '.tmp', JSON.stringify(descs)); fs.renameSync(descCache + '.tmp', descCache)
+fs.writeFileSync(descOut + '.tmp', 'window.TW_DESC = ' + JSON.stringify(descHit)); fs.renameSync(descOut + '.tmp', descOut)
+console.log(`物品敘述（流亡2編年史）：${Object.keys(descHit).length}/${items.length} 種，本次新抓 ${descFetched} 頁`)
+
 const data = {
   generated: Date.now(), league, updated: (latest + 3600) * 1000,
   rateExalted: rateOf(EXALT), rateChaos: rateOf(CHAOS),
