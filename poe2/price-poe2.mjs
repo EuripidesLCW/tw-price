@@ -22,7 +22,7 @@ const SPARK_POINTS = 28   // 走勢圖點數（每 6 小時一點 × 7 天）
 
 const UA = { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120 Safari/537.36' }
 const getJson = async url => {
-  const r = await fetch(url, { headers: UA })
+  const r = await fetch(url, { headers: UA, signal: AbortSignal.timeout(30000) }) // 對方卡住不回應時 30 秒放棄，不要卡住整個排程
   if (!r.ok) throw new Error(`${url} → HTTP ${r.status}`)
   return r.json()
 }
@@ -30,7 +30,11 @@ const getJson = async url => {
 const cached = async (file, url) => {
   const f = path.join(cache, file)
   if (fs.existsSync(f) && Date.now() - fs.statSync(f).mtimeMs < 864e5) return JSON.parse(fs.readFileSync(f, 'utf8'))
-  const j = await getJson(url); fs.writeFileSync(f, JSON.stringify(j)); return j
+  try { const j = await getJson(url); fs.writeFileSync(f, JSON.stringify(j)); return j }
+  catch (e) { // 對照資料來源暫時掛掉：有舊檔就先用舊的，價格照常更新
+    if (!fs.existsSync(f)) throw e
+    console.warn(`⚠ ${file} 更新失敗，沿用舊檔：${e.message}`); return JSON.parse(fs.readFileSync(f, 'utf8'))
+  }
 }
 // 過去的小時摘要不會再變，抓過就存；還沒發布的小時回傳空 markets，不存
 const hour = async ts => {
@@ -63,7 +67,7 @@ const volByLeague = {}
 for (const m of rows) volByLeague[m.league] = (volByLeague[m.league] ?? 0) + 1
 const league = process.argv.slice(2).find(a => !a.startsWith('--'))
   || Object.keys(volByLeague).filter(l => l !== '標準模式').sort((a, b) => volByLeague[b] - volByLeague[a])[0]
-if (!volByLeague[league]) { console.error(`找不到聯盟「${league}」，可用：${Object.keys(volByLeague).join('、')}`); process.exit(1) }
+if (!league || !volByLeague[league]) { console.error(`找不到聯盟「${league ?? '（沒有非標準聯盟的成交）'}」，可用：${Object.keys(volByLeague).join('、')}`); process.exit(1) }
 
 // ---- 2. 名稱/圖示/分類解析 ----
 //   metadata id → base_items(英文名+art) → trade2 static(繁中名+圖示+官方分組+遊戲排序)
@@ -135,8 +139,9 @@ function market(C) {
       if (i < HOURS) q.vol24 += v[x]
       else if (q.vol24) continue    // 24 小時內有成交的物品：價格照舊只看 24 小時
       if (i === 0) q.vol1 += v[x]   // 最新一小時成交量（熱門·近1h 用）
-      const avg = v[y] / v[x], lo = Math.min(m.lowest_ratio[y] / m.lowest_ratio[x], m.highest_ratio[y] / m.highest_ratio[x]),
-            hi = Math.max(m.lowest_ratio[y] / m.lowest_ratio[x], m.highest_ratio[y] / m.highest_ratio[x])
+      const okR = [m.lowest_ratio[x], m.lowest_ratio[y], m.highest_ratio[x], m.highest_ratio[y]].every(r => r > 0 && isFinite(r))
+      const avg = v[y] / v[x], lo = !okR ? avg : Math.min(m.lowest_ratio[y] / m.lowest_ratio[x], m.highest_ratio[y] / m.highest_ratio[x]),
+            hi = !okR ? avg : Math.max(m.lowest_ratio[y] / m.lowest_ratio[x], m.highest_ratio[y] / m.highest_ratio[x])
       // 每小時賣家的最高/最低成交價；超過均價 3 倍或不到 1/3 視為掛錯單，用均價
       // 只取最近一次成交起 24 小時內的時段（24h 內沒成交的物品才不會混到一週前的價格）
       if ((q.h ??= []).length < SELL_HOURS && (q.ago == null || i - q.ago < HOURS)) q.h.push([lo < avg / 3 ? avg : lo, hi > avg * 3 ? avg : hi])

@@ -313,7 +313,6 @@ footer b{color:var(--ink2)}
   .seg button{min-height:38px; padding:0 14px}
   .chg{font-size:13px}
 }
-}
 </style>
 </head>
 <body>
@@ -419,8 +418,9 @@ const setTxt=(id,v)=>{const e=document.getElementById(id); if(e)e.textContent=v;
 const $=s=>document.querySelector(s);
 let curCat="all", curHot="1", sortKey="game", scope="all", grouped=true, expanded=null;
 
-// ---- 數字格式 ----
-const fmt=n=> n>=1000? Math.round(n).toLocaleString() : n>=100? Math.round(n) : n>=10? n.toFixed(1) : n>=0.1? n.toFixed(2) : n.toPrecision(2);
+const escH=t=>String(t??'').replace(/[&<>"]/g,c=>`&#${c.charCodeAt(0)};`); // 名稱來自外部資料，放進 HTML 前跳脫
+// ---- 數字格式 ----（不是有限數字時顯示 —，避免單筆壞資料讓整個清單畫不出來）
+const fmt=n=> n==null||!isFinite(n)?'—' : n>=1000? Math.round(n).toLocaleString() : n>=100? Math.round(n) : n>=10? n.toFixed(1) : n>=0.1? n.toFixed(2) : n.toPrecision(2);
 const EXID='Metadata/Items/Currency/CurrencyAddModToRare'; // 崇高石本身不用崇計價
 // 主價格＝掛單賣參考價（同 POE1）：最近幾個有成交的小時，每小時最高成交價的中位數
 const P=it=>it.div!=null?it.sell:undefined;    // 神聖石參考價（沒有神聖石成交＝undefined）
@@ -430,8 +430,8 @@ const E=it=>exReal(it)?.sell;                    // 崇高石參考價（崇高�
 // 排序用：該通貨沒有價格時用匯率換算補上，才不會整批排到最後（顯示仍只用實際成交）
 // 清單上漲跌／走勢／年齡用的市場：預設神聖石；沒有神聖石價或崇高石的成交比較新就用崇高石
 const M=it=>it.div==null?it.ex:(it.ex&&(it.ex.ago||0)<(it.ago||0)?it.ex:it);
-// 排序用：以較新的那個市場為準，沒有的用匯率換算補上，才不會整批排到最後（顯示仍只用實際成交）
-const Ps=it=>M(it)===it?P(it):it.ex?it.ex.sell/RATE:undefined, Es=it=>E(it)??(P(it)!=null?P(it)*RATE:undefined);
+// 排序用：跟畫面上的數字一致（神聖石＝上排、崇高石＝下排）；沒有該價格的用匯率換算補上，才不會整批排到最後
+const Ps=it=>P(it)??(it.ex?it.ex.sell/RATE:undefined), Es=it=>E(it)??(P(it)!=null?P(it)*RATE:undefined);
 // 近 1 小時有人賣（篩選用）：任一有成交的市場在最新一小時摘要裡有掛單紀錄
 const allOut=it=>!it.base&&[it.div!=null?it:null,it.ex].filter(Boolean).every(q=>q.soldOut);
 // 量少（參考 poe.ninja 的 low confidence）：最近只有 1 個小時有成交，價格可能是單筆，淡化顯示
@@ -477,7 +477,7 @@ function stamp(){ const el=$("#stamp"); if(!T.updated){ el.textContent=''; retur
   el.className='stamp'+(old?' old':'');
   el.innerHTML=`<i class="dot"></i><span>資料時間 <b>${md(T.updated-3.6e6)} ${span(0)}</b></span>`
     +(old?`<span class="warn">⚠ 已超過 2 小時沒有新資料（可能是官方延遲或自動更新故障），價格可能已過時</span>`
-         :`<span>下一個時段約 ${hm(nx)} 後更新</span>`)
+         :Date.now()>nx?`<span>官方還沒發布下一個時段（原訂約 ${hm(nx)}），發布後自動更新</span>`:`<span>下一個時段約 ${hm(nx)} 後更新</span>`)
     +`<span>${T.generated?`雲端抓取 ${hm(T.generated)} · `:''}本頁檢查 ${hm(lastCheck)}（每 2 分鐘）</span>`; }
 // 自動更新（同 POE1）：每 2 分鐘、切回分頁時重新載入 data-poe2.js；內容有變就換上，有新的小時才跳提示，捲動位置不變
 function poll(){ const sc=document.createElement('script'); sc.src='data-poe2.js?t='+Date.now();
@@ -513,7 +513,7 @@ function renderSide(){
   html+=(T.cats||[]).map(c=>{
     const n=DATA.filter(d=>d.catId===c.k&&inScope(d)).length;
     const ic=c.icon?`<img alt="" src="${c.icon}">`:'◆';
-    return `<button class="sidecat ${cc===c.k?'on':''}" style="--c:${CATC[c.k]||'var(--accent)'}" data-k="${c.k}"><span class="ci">${ic}</span><span class="cn">${c.name}</span><span class="num ${n?'':'zero'}">${n}</span></button>`;
+    return `<button class="sidecat ${cc===c.k?'on':''}" style="--c:${CATC[c.k]||'var(--accent)'}" data-k="${c.k}"><span class="ci">${ic}</span><span class="cn">${escH(c.name)}</span><span class="num ${n?'':'zero'}">${n}</span></button>`;
   }).join('');
   $("#side").innerHTML=html; $("#sheetcats").innerHTML=html;
   $("#side .sidecat.on")?.scrollIntoView({inline:'center',block:'nearest'});
@@ -582,14 +582,14 @@ function rowHtml(it){
     ${it.base?'':pxBlock(it.div!=null?{...it,price:it.div}:null,'div',it)}
     ${it.id===EXID?'':pxBlock(it.ex,'ex',it)}
     <div class="wide sec"></div>
-    <div><div class="k">分類</div><div class="v">${it.group&&it.group!==it.cat?it.cat+' · '+it.group:it.cat}</div></div>
-    <div class="wide"><div class="k">名稱</div><div class="v">${it.n}<button type="button" class="cp" data-copy="${escH(it.n)}">複製</button>${it.en&&it.en!==it.n?`<br>${it.en}<button type="button" class="cp" data-copy="${escH(it.en)}">複製</button>`:''}</div></div>
+    <div><div class="k">分類</div><div class="v">${escH(it.group&&it.group!==it.cat?it.cat+' · '+it.group:it.cat)}</div></div>
+    <div class="wide"><div class="k">名稱</div><div class="v">${escH(it.n)}<button type="button" class="cp" data-copy="${escH(it.n)}">複製</button>${it.en&&it.en!==it.n?`<br>${escH(it.en)}<button type="button" class="cp" data-copy="${escH(it.en)}">複製</button>`:''}</div></div>
     <div class="wide foldrow"><button type="button" class="cp fold" data-fold>收起 ▲</button></div>
   </div>`:'';
   const mk=M(it)||{}, ag=it.base?0:mk.ago||0;
   return `<div class="row${thin(it)?' thin':''}" data-id="${it.id}">
     <div class="item"><div class="icon" style="--c:${CATC[it.catId]||'var(--accent)'}">${iconHtml(it)}</div>
-      <div class="nm"><b title="${it.n}">${it.n}${ag?`<span class="tag-age" title="最近一次成交在 ${span(ag)}">${agoTxt(ag)}</span>`:''}</b>${it.en&&it.en!==it.n?`<span>${it.en}</span>`:''}</div></div>
+      <div class="nm"><b title="${escH(it.n)}">${escH(it.n)}${ag?`<span class="tag-age" title="最近一次成交在 ${span(ag)}">${agoTxt(ag)}</span>`:''}</b>${it.en&&it.en!==it.n?`<span>${escH(it.en)}</span>`:''}</div></div>
     <div class="vol">${V(it,'vol').toLocaleString()}<small>近1h ${V(it,'vol1').toLocaleString()}</small></div>
     <div class="sparkcell">${mk.sp?spark(mk.sp, mk.d7):''}</div>
     <div class="price">${priceHtml(it)}</div>
@@ -613,7 +613,7 @@ function renderList(){
     // 小分類依其最小 ord 排序（遊戲順序）
     const order=[...map.entries()].sort((a,b)=>Math.min(...a[1].map(i=>i.ord))-Math.min(...b[1].map(i=>i.ord)));
     $("#list").innerHTML=hint+order.map(([g,items])=>
-      (order.length>1?`<div class="grp">${g}<span class="gn">${items.length}</span></div>`:'')+items.map(rowHtml).join('')
+      (order.length>1?`<div class="grp">${escH(g)}<span class="gn">${items.length}</span></div>`:'')+items.map(rowHtml).join('')
     ).join('');
   }else{
     $("#list").innerHTML=hint+r.map(rowHtml).join('');
@@ -649,8 +649,9 @@ function setSort(k,keep=true){ sortKey=k; $("#sort").value=k;
 document.querySelectorAll('.listhead button').forEach(b=>b.addEventListener('click',()=>setSort(sortKey==='d-desc'?'d-asc':sortKey==='d-asc'?'game':'d-desc')));
 $("#grp").addEventListener('change',e=>{grouped=e.target.checked; try{localStorage.setItem('grouped',grouped?'1':'0')}catch{} renderList(); save();});
 $("#scope").addEventListener('click',e=>{const b=e.target.closest('button'); if(!b)return; setScope(b.dataset.s); save();});
-function setScope(v){ scope=v; try{localStorage.setItem('mode',v==='stock'?'buyable':v)}catch{} document.querySelectorAll('#scope button').forEach(x=>x.classList.toggle('on',x.dataset.s===v)); $("#stockbtn").setAttribute("aria-pressed",v==='stock'); renderSide(); renderList(); }
-$("#stockbtn").addEventListener('click',()=>{ setScope(scope==='stock'?'all':'stock'); updateCounts(); markDirty(); save(); toList(); });
+function setScope(v,keep=true){ if(keep&&v!=='stock') prevScope=v; scope=v; if(keep) try{localStorage.setItem('mode',v==='stock'?'buyable':v)}catch{} document.querySelectorAll('#scope button').forEach(x=>x.classList.toggle('on',x.dataset.s===v)); $("#stockbtn").setAttribute("aria-pressed",v==='stock'); renderSide(); renderList(); }
+let prevScope='all'; // 手機「有人賣」關掉時回到原本的範圍（全部或有成交價）
+$("#stockbtn").addEventListener('click',()=>{ setScope(scope==='stock'?prevScope:'stock'); updateCounts(); markDirty(); save(); toList(); });
 function themeLbl(){ const l=document.documentElement.dataset.theme==='light'; $("#theme").title=$("#theme").ariaLabel=l?'目前淺色，切換為深色':'目前深色，切換為淺色';
   document.querySelector('meta[name="theme-color"]').content=l?'#e9eef3':'#0a0e13'; }
 $("#theme").addEventListener('click',()=>{const h=document.documentElement, l=h.dataset.theme!=='light'; h.dataset.theme=l?'light':''; try{localStorage.setItem('theme',l?'light':'dark')}catch{} themeLbl();});
@@ -679,13 +680,12 @@ addEventListener('scroll',()=>$("#totop").classList.toggle('show',scrollY>innerH
 $("#totop").addEventListener('click',()=>scrollTo({top:0,behavior:'smooth'}));
 // Ctrl+V：從剪貼簿物品文字找名稱（同 POE1）：只看第一段（第一條 ----- 之前），丟掉「鍵: 值」行，
 // 剩下逐行「完全相同」比對——用包含比對會把「高階混沌石」誤判成「混沌石」
-const escH=t=>String(t).replace(/[&<>"]/g,c=>`&#${c.charCodeAt(0)};`);
 // 是不是遊戲複製出來的物品（每個物品都有「稀有度/Rarity」行）：認得出但沒價格要講出來，不然會以為壞了
 const looksLikeItem=t=>/^\s*(稀有度|Rarity)\s*[:：]/m.test(String(t??''));
 // 跳到物品：分類、範圍放到最寬（缺貨的也看得到），展開明細、閃一下、捲到畫面中間
 function showItem(it){
   $("#clip").classList.remove('miss'); $("#clip").innerHTML=`<b>${escH(it.n)}</b>　${escH(it.en&&it.en!==it.n?it.en+' · ':'')}${hm(Date.now())} 貼上`;
-  $("#q").value=it.n; $("#clr").style.display='block'; expanded=it.id; updateCounts(); setScope('all'); markDirty(); save();
+  $("#q").value=it.n; $("#clr").style.display='block'; expanded=it.id; updateCounts(); setScope('all',false); markDirty(); save(); // 只放寬這次的畫面，不改記住的範圍（和 POE1 共用）
   const el=document.querySelector(`.row[data-id="${CSS.escape(it.id)}"]`);
   if(el){ el.classList.add('justcopied'); el.scrollIntoView({block:'center'}); setTimeout(()=>el.classList.remove('justcopied'),1400); }
 }
@@ -720,7 +720,7 @@ function save(){ const h=new URLSearchParams();
   const g0=ls('grouped'); grouped=(h.get('grp')??g0)!=='0'; $("#grp").checked=grouped;
   const hr0=ls('hotRange'); curHot=(h.get('hot')||hr0?.replace('h',''))==='24'?'24':'1'; // 熱門時段：預設近 1 小時（同 POE1），記住選擇
   $("#q").value=h.get('q')||''; $("#clr").style.display=$("#q").value?'block':'none';
-  document.querySelectorAll('#scope button').forEach(x=>x.classList.toggle('on',x.dataset.s===scope)); $("#stockbtn").setAttribute("aria-pressed",scope==='stock');
+  document.querySelectorAll('#scope button').forEach(x=>x.classList.toggle('on',x.dataset.s===scope)); $("#stockbtn").setAttribute("aria-pressed",scope==='stock'); if(scope!=='stock') prevScope=scope;
   const s0=ls('poe2Sort'); const k=h.get('sort')||s0; renderAll(); setSort([...$("#sort").options].some(o=>o.value===k)?k:'game',false); // 載入時不寫回，免得分享連結蓋掉自己記住的排序
 })();
 </script>
