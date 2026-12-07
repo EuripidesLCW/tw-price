@@ -83,7 +83,7 @@ html[data-theme="light"] header{background:linear-gradient(180deg,rgba(238,243,2
 .toast{position:fixed; left:50%; bottom:24px; z-index:90; transform:translate(-50%,8px); background:var(--accent); color:#06121a; padding:9px 16px; border-radius:10px; font-size:13.5px; font-weight:700; box-shadow:0 6px 24px rgba(0,0,0,.35); opacity:0; pointer-events:none; transition:.3s}
 .toast.show{opacity:1; transform:translate(-50%,0)}
 html[data-theme="light"] .toast{background:#17698a; color:#fff}
-.legend .tag-sold{margin:0 2px 0 0}
+.legend .tag-age{margin:0 2px 0 4px}
 .listhead button{all:unset; cursor:pointer; box-sizing:border-box}
 .listhead button:hover,.listhead button.on{color:var(--accent)}
 .listhead button.on::after{content:attr(data-dir); margin-left:3px}
@@ -142,7 +142,14 @@ select.sort{height:40px; border-radius:10px; border:1px solid var(--line2); back
 .grp::after{content:""; flex:1; height:1px; background:var(--line)}
 .row{display:flex; align-items:center; gap:14px; padding:12px 14px; border-radius:10px; border:1px solid transparent; cursor:pointer; flex-wrap:wrap}
 .row:hover{background:var(--panel); border-color:var(--line)}
-.tag-sold{display:inline-block; margin-left:6px; padding:0 5px; border:1px solid var(--line2); border-radius:4px; font-size:11px; font-weight:400; color:var(--ink3); vertical-align:2px}
+.tag-age{display:inline-block; margin-left:6px; padding:0 5px; border:1px solid var(--line2); border-radius:4px; font-size:11px; font-weight:400; color:var(--ink3); vertical-align:2px}
+/* 量少：價格、走勢淡化（hover 或展開時恢復） */
+.row.thin .price,.row.thin .sparkcell{opacity:.5} .row.thin:hover .price,.row.thin:hover .sparkcell,.row.thin:has(.detail) .price,.row.thin:has(.detail) .sparkcell{opacity:.85}
+.legend .thinlg{opacity:.5; color:var(--gold)}
+.thinTag{margin-left:8px; font-size:11px; font-weight:400; color:var(--ink3); border:1px dashed var(--line2); border-radius:4px; padding:0 5px}
+.foldrow{text-align:right} .cp.fold{padding:10px 18px}
+.price .p2.exreal{color:var(--exc); font-weight:600} .price .p2.exreal.stale{color:var(--ink3)} .price .p2.gap{color:var(--up)}
+.rate b.stale,#lrate b.stale{color:var(--ink3)}
 .item{flex:1 1 auto; display:flex; align-items:center; gap:11px; min-width:0}
 .icon{width:36px; height:36px; border-radius:8px; flex:0 0 auto; display:grid; place-items:center; background:
     radial-gradient(circle at 34% 28%, color-mix(in srgb, var(--c,var(--accent)) 45%, transparent), transparent 70%), var(--panel2);
@@ -159,12 +166,9 @@ select.sort{height:40px; border-radius:10px; border:1px solid var(--line2); back
 .price .p1.ex{color:var(--exc)}
 .price .p1.na{color:var(--ink3); font-weight:400}
 .price .p2.exonly{font-size:14px; font-weight:700; color:var(--exc)} /* 只有崇高石成交：崇高石價是主價格 */
-.price .p2.exonly.stale,.price .p2.exonly.out{color:var(--ink3)}
-.price .p2.exonly.out{text-decoration:line-through}
-/* 價格狀態（同 POE1）：灰＝較早時段的成交；刪除線＝最新一小時沒人在賣 */
-.price .p1.stale,.price .p1.out,.legend .stale,.legend .out{color:var(--ink3)}
-.price .p1.out,.legend .out{text-decoration:line-through; text-decoration-color:color-mix(in srgb,var(--ink3) 70%,transparent)}
-.legend .out{margin-left:4px}
+.price .p2.exonly.stale{color:var(--ink3)}
+/* 價格狀態：灰＝不是最新一小時的成交（列上另標幾小時前） */
+.price .p1.stale,.legend .stale{color:var(--ink3)}
 .warn{color:var(--up)}
 #rateNote{font-size:11.5px; color:var(--ink3); margin-left:4px}
 .p2 .u{font-weight:400; font-size:11px}
@@ -282,7 +286,8 @@ footer b{color:var(--ink2)}
   .controls{gap:8px}
   .pills{display:flex; flex:1 1 100%} .pills button{flex:1; height:40px; padding:0 6px}
   select.sort{flex:1; height:40px} .grpchk{height:40px}
-  .search input{height:42px}
+  .search input{height:42px; font-size:16px} /* iOS Safari 輸入框字小於 16px 聚焦時會自動放大頁面 */
+  .cp{padding:7px 10px}
   .listhead{display:none}
   .row{gap:6px 12px; padding:12px; background:var(--panel); border-color:var(--line); margin-bottom:8px}
   .sparkcell,.vol{display:none}
@@ -360,7 +365,7 @@ footer b{color:var(--ink2)}
 
 
     <div class="stamp" id="stamp"></div>
-    <div class="legend">價格＝掛單賣參考價 · <span class="stale">灰色</span> 較早時段的成交 · <span class="tag-sold">缺貨</span><span class="out">刪除線</span> 沒人掛賣，取最近成交價 · <span style="color:var(--up)">紅▲漲</span> <span style="color:var(--down)">綠▼跌</span></div>
+    <div class="legend">價格＝掛單賣參考價 · <span class="stale">灰色</span><span class="tag-age">幾小時前</span> 不是最新一小時的成交 · <span class="thinlg">淡色</span> 只有 1 小時有成交，僅供參考 · <span style="color:var(--up)">紅▲漲</span> <span style="color:var(--down)">綠▼跌</span></div>
     <div class="listhead">
       <span class="c-item">物品</span>
       <span class="c-vol">24h 成交</span>
@@ -377,7 +382,7 @@ footer b{color:var(--ink2)}
     </section>
 
     <footer>
-      資料來源：POE2 台服遊戲內通貨交換官方每小時成交摘要（<b>webtw.poecdn.com</b>），每 20 分鐘自動更新。<b>神聖石本位</b>——價格是「掛單賣參考價」——最近 6 個有成交的小時裡，每小時賣家賣到的最高價取中位數（只用實際成交，不跨幣換算）；便宜物品自動以崇高石顯示（1 神聖 ≈ <span id="rateEx2">—</span> 崇高）。<br>
+      資料來源：POE2 台服遊戲內通貨交換官方每小時成交摘要（<b>webtw.poecdn.com</b>），每 20 分鐘自動更新。<b>神聖石本位</b>——價格是「掛單賣參考價」——最近 6 個有成交的小時裡，每小時賣家賣到的最高價取中位數（只用實際成交，不跨幣換算）；下排崇高石：崇高石市場有成交就是實際成交價，沒有就以匯率換算並標「≈」（1 神聖 ≈ <span id="rateEx2">—</span> 崇高）。24 小時內沒成交的物品列出 7 天內最近一次成交，標「幾小時前／幾天前」。<br>
       分類依官方 trade2 交易站分組；小分類由物品類型細分。漲跌採台股慣例：<span style="color:var(--up)">紅▲漲</span>、<span style="color:var(--down)">綠▼跌</span>。
       <div class="note">物品名稱與圖示取自官方台服交易站；少數新物品暫時顯示英文，開服後補齊。</div>
     </footer>
@@ -409,10 +414,22 @@ const fmt=n=> n>=1000? Math.round(n).toLocaleString() : n>=100? Math.round(n) : 
 const EXID='Metadata/Items/Currency/CurrencyAddModToRare'; // 崇高石本身不用崇計價
 // 主價格＝掛單賣參考價（同 POE1）：最近幾個有成交的小時，每小時最高成交價的中位數
 const P=it=>it.div!=null?it.sell:undefined;    // 神聖石參考價（沒有神聖石成交＝undefined）
-const E=it=>it.ex?.sell;                         // 崇高石參考價（崇高石市場的實際成交，不是換算）
-const M=it=>it.div!=null?it:it.ex;               // 清單上漲跌／走勢用的市場：有神聖石用神聖石，否則崇高石
-// 缺貨（同 POE1）：每個有成交的市場最新一小時都沒人在賣
+// 清單下排顯示崇高石實際成交價的條件：24h 內有崇高石成交、只有崇高石價，或崇高石的成交比神聖石新
+const exReal=it=>it.ex&&(it.ex.vol>0||it.div==null||(it.ex.ago||0)<(it.ago||0))?it.ex:null;
+const E=it=>exReal(it)?.sell;                    // 崇高石參考價（崇高石市場的實際成交，不是換算）
+// 排序用：該通貨沒有價格時用匯率換算補上，才不會整批排到最後（顯示仍只用實際成交）
+// 清單上漲跌／走勢／年齡用的市場：預設神聖石；沒有神聖石價或崇高石的成交比較新就用崇高石
+const M=it=>it.div==null?it.ex:(it.ex&&(it.ex.ago||0)<(it.ago||0)?it.ex:it);
+// 排序用：以較新的那個市場為準，沒有的用匯率換算補上，才不會整批排到最後（顯示仍只用實際成交）
+const Ps=it=>M(it)===it?P(it):it.ex?it.ex.sell/RATE:undefined, Es=it=>E(it)??(P(it)!=null?P(it)*RATE:undefined);
+// 近 1 小時在售（篩選用）：任一有成交的市場在最新一小時摘要裡有掛單紀錄
 const allOut=it=>!it.base&&[it.div!=null?it:null,it.ex].filter(Boolean).every(q=>q.soldOut);
+// 量少（參考 poe.ninja 的 low confidence）：最近只有 1 個小時有成交，價格可能是單筆，淡化顯示
+const thin=it=>!it.base&&V(it,'vol')>0&&(M(it)?.sellN||0)<=1; // 24h 沒成交的已經是灰色＋標幾天前，不再重複淡化
+// 兩個市場的成交量相加（單位都是「個」）
+const V=(it,k)=>it.base?(it[k]||0):(it.div!=null?(it[k]||0):0)+(it.ex?.[k]||0); // 神聖石本身的成交已含對崇高石的部分
+// 幾小時前／幾天前（ago 個整點時段之前）
+const agoTxt=ago=>ago>=48?`${Math.floor(ago/24)} 天前`:`${ago} 小時前`;
 // 時段：往前第 ago 個整點時段（0＝資料時間），例 14:00–15:00
 const hm=t=>new Date(t).toLocaleTimeString('zh-TW',{hour:'2-digit',minute:'2-digit',hour12:false});
 // 跨日時加日期（例 12/5 21:00–22:00），避免跟「更新於」的時間混淆
@@ -420,15 +437,18 @@ const span=ago=>{ const t0=T.updated-(ago+1)*3.6e6, d=new Date(t0), same=d.toDat
   return `${same?'':`${d.getMonth()+1}/${d.getDate()} `}${hm(t0)}–${hm(T.updated-ago*3.6e6)}`; };
 // 區間最低不到均價 1/3、最高超過 3 倍：多半是掛錯單，數字照列但加註（同 POE1）
 const odd=(avg,[lo,hi])=>[lo<avg/3?'含異常低價成交（不到均價的 1/3）':'',hi>avg*3?'含異常高價成交（超過均價 3 倍）':''].filter(Boolean).join('、');
-const pTitle=it=> `掛單賣參考價（最近 ${it.sellN} 個有成交的小時，賣家賣到的高價；成交均價 ${fmt(it.div)} 神）`+(it.soldOut?`（${span(0)} 沒有人在賣）`:it.ago?`（${span(it.ago)} 的成交）`:'');
+const pTitle=it=> `掛單賣參考價（最近 ${it.sellN} 個有成交的小時，賣家賣到的高價；成交均價 ${fmt(it.div)} 神）`+(it.ago?`（${span(it.ago)} 的成交，${agoTxt(it.ago)}）`:'');
 // 價格欄固定兩行：上＝神聖石、下＝崇高石（不隨價格高低換位置，上下對齊好比較）
 function priceHtml(it){
   if(it.base) return `<div class="p1">1.00${DIV}</div><div class="p2">= ${RATE}${EX}（基準）</div>`;
   if(it.id===EXID) return `<div class="p1">${fmt(1/RATE)}${DIV}</div><div class="p2">= 1.00${EX}</div>`;
-  if(it.div==null){ const q=it.ex, st=q.soldOut?' out':q.ago?' stale':''; // 只有崇高石成交：上排神聖石留空，下排是崇高石實際成交價
-    return `<div class="p1 na" title="24 小時內沒有神聖石成交">—${DIV}</div><div class="p2 exonly${st}" title="崇高石掛單賣參考價（最近 ${q.sellN} 個有成交的小時）${q.soldOut?`（${span(0)} 沒有人在賣）`:q.ago?`（${span(q.ago)} 的成交）`:''}">${fmt(q.sell)}${EX}</div>`; }
-  const v=P(it), st=it.soldOut?' out':it.ago?' stale':'';
-  return `<div class="p1${st}" title="${pTitle(it)}">${fmt(v)}${DIV}</div><div class="p2">≈ ${fmt(v*RATE)}${EX}</div>`;
+  if(it.div==null){ const q=it.ex, st=q.ago?' stale':''; // 只有崇高石成交：上排神聖石留空，下排是崇高石實際成交價
+    return `<div class="p1 na" title="7 天內沒有神聖石成交">—${DIV}</div><div class="p2 exonly${st}" title="崇高石掛單賣參考價（最近 ${q.sellN} 個有成交的小時）${q.ago?`（${span(q.ago)} 的成交，${agoTxt(q.ago)}）`:''}">${fmt(q.sell)}${EX}</div>`; }
+  const v=P(it), st=it.ago?' stale':'', x=exReal(it);
+  if(!x) return `<div class="p1${st}" title="${pTitle(it)}">${fmt(v)}${DIV}</div><div class="p2" title="神聖石價 × 匯率換算">≈ ${fmt(v*RATE)}${EX}</div>`;
+  // 崇高石市場也有成交：下排放崇高石的實際成交價（不加 ≈），兩邊差 2 倍以上加註，避免只看神聖石價低估／高估
+  const r=x.sell/(v*RATE), gap=(r>=2||r<=0.5)&&Math.abs((it.ago||0)-(x.ago||0))<24; // 兩邊成交時間差一天以上就不比（可能只是價格變了）
+  return `<div class="p1${st}" title="${pTitle(it)}">${fmt(v)}${DIV}</div><div class="p2 exreal${x.ago?' stale':''}${gap?' gap':''}" title="崇高石市場的實際成交（不是換算）${x.ago?`，${agoTxt(x.ago)}`:''}${gap?`；和神聖石價差 ${fmt(r>=1?r:1/r)} 倍，兩個市場價格不一致`:''}">${gap?'⚠ ':''}${fmt(x.sell)}${EX}</div>`;
 }
 // 漲跌：不到 1% 寫「持平」；成交太少（null）不計算（同 POE1）
 const chgTxt=v=> v==null? '<span class="d flat" title="成交太少，不計算">—</span>' : Math.abs(v)<1? '<span class="d flat">持平</span>' : `<span class="d ${v>0?'up':'down'}">${v>0?'▲':'▼'}${Math.abs(v).toFixed(1)}%</span>`;
@@ -436,8 +456,8 @@ function paintHead(){
 setTxt('league', T.league||'—'); setTxt('rateEx', RATE); setTxt('rateEx2', RATE);
 document.getElementById('lrate').innerHTML=`1${DIV} = <b>${RATE}</b>${EX}`;
 // 頁首匯率區間（同 POE1）
-if(T.exRange){ const [a,b]=T.exRange, rn=`${span(T.exAgo||0)} 成交，區間 ${a===b?fmt(a):fmt(a)+'～'+fmt(b)}`+(odd(RATE,T.exRange)?'，'+odd(RATE,T.exRange):'');
-  setTxt('rateNote', rn); document.querySelectorAll('.rate,#lrate').forEach(e=>e.title='1 神聖石換崇高石：'+rn); }
+if(T.exRange){ const [a,b]=T.exRange, rn=`${span(T.exAgo||0)} 成交${T.exAgo?`（${agoTxt(T.exAgo)}）`:''}，區間 ${a===b?fmt(a):fmt(a)+'～'+fmt(b)}`+(odd(RATE,T.exRange)?'，'+odd(RATE,T.exRange):'');
+  setTxt('rateNote', rn); document.querySelectorAll('.rate b,#lrate b').forEach(e=>e.classList.toggle('stale',(T.exAgo||0)>=3)); /* 匯率超過 3 小時沒更新：數字變灰 */ document.querySelectorAll('.rate,#lrate').forEach(e=>e.title='1 神聖石換崇高石：'+rn); }
 stamp();
 }
 // 資料時間（同 POE1）：T.updated 是該小時的結束時間；官方約整點 20 分發布上一個時段
@@ -495,16 +515,16 @@ function sideArrows(){ const sl=$("#side"), max=sl.scrollWidth-sl.clientWidth;
 
 // ---- 篩選範圍 ----
 // 顯示範圍（同 POE1）：全部／有成交價＝24h 內有成交／近 1 小時在售＝有成交價且最新一小時有人掛賣
-function inScope(d){ if(scope==='traded') return d.vol>0; if(scope==='stock') return d.vol>0&&!allOut(d); return true; }
+function inScope(d){ if(scope==='traded') return V(d,'vol')>0; if(scope==='stock') return V(d,'vol')>0&&!allOut(d); return true; }
 function updateCounts(){ // 數字跟著目前分類
   const cc=effCat(), hr=hotRank(), base=DATA.filter(d=>inCat(d,cc,hr));
-  setTxt('n-traded', base.filter(d=>d.vol>0).length);
-  setTxt('n-stock', base.filter(d=>d.vol>0&&!allOut(d)).length);
+  setTxt('n-traded', base.filter(d=>V(d,'vol')>0).length);
+  setTxt('n-stock', base.filter(d=>V(d,'vol')>0&&!allOut(d)).length);
   setTxt('n-all', base.length);
 }
 
 // ---- 清單 ----
-// 依某種通貨的參考價排序（同 POE1）：沒有該通貨價格的永遠排最後；同價或都沒價保持遊戲順序
+// 依某種通貨的參考價排序：沒有該通貨價格的用匯率換算補位（Ps/Es）；同價或都沒價保持遊戲順序
 const byPx=(f,dir)=>(a,b)=>{ const x=f(a), y=f(b); if(x==null||y==null) return (x==null)-(y==null)||a.ord-b.ord; return dir*(x-y)||a.ord-b.ord; };
 function filtered(){
   const q=$("#q").value.trim().toLowerCase();
@@ -512,37 +532,38 @@ function filtered(){
   const hr=hotRank(), hot=!q&&curCat==='hot';
   let r=DATA.filter(d=>(q||inCat(d,curCat,hr))&&inScope(d));
   if(q) r=r.filter(d=>d.n.toLowerCase().includes(q)||(d.en||'').toLowerCase().includes(q));
-  const cmp={ 'game':hot?(a,b)=>hr.get(a.id)-hr.get(b.id):(a,b)=>a.ord-b.ord, // 排序選項同 POE1（神聖石／崇高石 高低）；崇高石價＝神聖石價×匯率，兩種排出來順序相同
-    'd-desc':byPx(P,-1), 'd-asc':byPx(P,1), 'e-desc':byPx(E,-1), 'e-asc':byPx(E,1) }[sortKey]||((a,b)=>a.ord-b.ord);
+  const cmp={ 'game':hot?(a,b)=>hr.get(a.id)-hr.get(b.id):(a,b)=>a.ord-b.ord, // 排序選項同 POE1（神聖石／崇高石 高低）
+    'd-desc':byPx(Ps,-1), 'd-asc':byPx(Ps,1), 'e-desc':byPx(Es,-1), 'e-asc':byPx(Es,1) }[sortKey]||((a,b)=>a.ord-b.ord);
   return r.sort(cmp);
 }
 // 明細：每種通貨一塊（同 POE1 的混沌石價／神聖石價 → POE2 是神聖石價／崇高石價），各自只用自己的實際成交，不互相換算。
-// 均價／區間／成交量是最近一次有成交的時段，在售是資料時間的狀況，各自標時段；不到 1 個通貨的寫成「1 神 = N 個」
+// 均價／區間／成交量是最近一次有成交的時段，在售是資料時間的狀況，各自標時段；單位和清單一致（神聖石價不到 0.1 加註 ≈崇，數字越大越貴）
 const UNITS={div:['神聖石','神',()=>DIV], ex:['崇高石','崇',()=>EX]};
 function pxBlock(q,k,it){
   const [name,u1,ic]=UNITS[k], u=ic();
-  if(!q) return `<div class="wide none"><b>${name}價</b>：24 小時內沒有成交</div>`;
-  const cheap=q.price<1, one=v=>cheap?`1${u} = ${fmt(1/v)} 個`:fmt(v)+u;
-  const rng=([a,b])=>a===b?one(a):cheap?`1${u} = ${fmt(1/b)}～${fmt(1/a)} 個`:`${fmt(a)}～${fmt(b)}${u}`, num=([a,b])=>a===b?a.toLocaleString():`${a.toLocaleString()}～${b.toLocaleString()}`;
-  const hrs=`最近 ${q.sellN} 個有成交的小時`, note=odd(q.price,q.range), t=`（<span class="nw">${span(q.ago||0)}</span>）`;
-  const stock=q.soldOut?`<span class="warn">0 個（<span class="nw">${span(0)}</span> 沒有人在賣）</span>`:`${num(q.stock)} 個（<span class="nw">${span(0)}</span>${q.stock[0]===q.stock[1]?'':' 期間最少～最多'}）`;
-  return `<div class="wide sec"><b>${name}價</b></div>
+  if(!q) return `<div class="wide none"><b>${name}價</b>：7 天內沒有成交</div>`;
+  const cheap=k==='div'&&q.price<0.1, one=v=>fmt(v)+u+(cheap?`<span class="sub">≈${fmt(v*RATE)}崇</span>`:'');
+  const rng=([a,b])=>a===b?one(a):`${fmt(a)}～${fmt(b)}${u}`+(cheap?`<span class="sub">≈${fmt(a*RATE)}～${fmt(b*RATE)}崇</span>`:''), num=([a,b])=>a===b?a.toLocaleString():`${a.toLocaleString()}～${b.toLocaleString()}`;
+  const hrs=`最近 ${q.sellN} 個有成交的小時`, note=odd(q.price,q.range), t=`（<span class="nw">${span(q.ago||0)}</span>${q.ago?`，${agoTxt(q.ago)}`:''}）`;
+  const stock=q.soldOut?`<span class="sub">最新一小時（<span class="nw">${span(0)}</span>）沒有掛單紀錄</span>`:`${num(q.stock)} 個（<span class="nw">${span(0)}</span>${q.stock[0]===q.stock[1]?'':' 期間最少～最多'}）`;
+  const vh=k==='div'?it:q;
+  return `<div class="wide sec"><b>${name}價</b>${q.sellN<=1?'<span class="thinTag" title="最近只有 1 個小時有成交，可能只是單筆交易">量少，僅供參考</span>':''}</div>
     <div><div class="k" title="${hrs}，每小時最高成交價的中位數：掛單願意等，大約賣得到這個價">掛單賣</div><div class="v">${one(q.sell)}</div></div>
     <div><div class="k" title="${hrs}，每小時最低成交價的中位數：急著賣、直接賣給收購的人，大約只拿到這個價">急著賣</div><div class="v">${one(q.quick)}</div></div>
     <div><div class="k">成交均價</div><div class="v">${one(q.price)}</div></div>
     <div><div class="k">區間</div><div class="v">${rng(q.range)}${t}${note?`<br><span class="warn">${note}</span>`:''}</div></div>
-    <div><div class="k">成交</div><div class="v">${q.volH.toLocaleString()} 個${t}${k==='div'?`<br><span class="sub">24h ${(it.vol||0).toLocaleString()}・近1h ${(it.vol1||0).toLocaleString()}</span>`:''}</div></div>
+    <div><div class="k">成交</div><div class="v">${q.volH.toLocaleString()} 個${t}<br><span class="sub">24h ${(vh.vol||0).toLocaleString()}・近1h ${(vh.vol1||0).toLocaleString()}</span></div></div>
     <div><div class="k">在售</div><div class="v">${stock}</div></div>
     <div class="wide"><div class="k" title="近 24 小時的成交均價，和前一天、一週前同樣 24 小時相比">漲跌</div><div class="v">${q.d1==null&&q.d7==null?'<span class="d flat">成交太少，不計算</span>':`比前一天 ${chgTxt(q.d1)}　比一週前 ${chgTxt(q.d7)}`}</div></div>
-    ${dspark(q.sp,u1,cheap)}`;
+    ${dspark(q.sp,u1)}`;
 }
 // 明細走勢圖（同 POE1）：7 天每 6 小時的成交均價（線往上＝變貴），沒成交的時段留空不連線
-function dspark(sp,u,cheap){ sp=sp||[]; const pts=sp.map((v,i)=>[i,v]).filter(p=>p[1]!=null); if(pts.length<2) return '';
+function dspark(sp,u){ sp=sp||[]; const pts=sp.map((v,i)=>[i,v]).filter(p=>p[1]!=null); if(pts.length<2) return '';
   const vs=pts.map(p=>p[1]), lo=Math.min(...vs), hi=Math.max(...vs), n=sp.length-1;
   const X=i=>(i/n*100).toFixed(1), Y=v=>(hi===lo?15:28-(v-lo)/(hi-lo)*26).toFixed(1);
   let d='', prev=-9; for(const [i,v] of pts){ d+=i===prev+1?`L${X(i)} ${Y(v)}`:`M${X(i)} ${Y(v)}l0 0`; prev=i; }
   const md=t=>{const x=new Date(t); return `${x.getMonth()+1}/${x.getDate()}`;};
-  const rg=cheap?`1 ${u} = ${fmt(1/hi)}～${fmt(1/lo)} 個`:`${fmt(lo)}～${fmt(hi)} ${u}`;
+  const rg=`${fmt(lo)}～${fmt(hi)} ${u}`;
   return `<div class="wide dspark"><div class="k">7 天走勢　${rg}</div>
     <svg viewBox="0 0 100 30" preserveAspectRatio="none" aria-hidden="true"><path d="${d}"/></svg>
     <div class="ax"><span>${md(T.updated-(T.hist||168)*3.6e6)}</span><span>${md(T.updated)}</span></div></div>`; }
@@ -553,12 +574,13 @@ function rowHtml(it){
     <div class="wide sec"></div>
     <div><div class="k">分類</div><div class="v">${it.group&&it.group!==it.cat?it.cat+' · '+it.group:it.cat}</div></div>
     <div class="wide"><div class="k">名稱</div><div class="v">${it.n}<button type="button" class="cp" data-copy="${escH(it.n)}">複製</button>${it.en&&it.en!==it.n?`<br>${it.en}<button type="button" class="cp" data-copy="${escH(it.en)}">複製</button>`:''}</div></div>
+    <div class="wide foldrow"><button type="button" class="cp fold" data-fold>收起 ▲</button></div>
   </div>`:'';
-  const mk=M(it)||{};
-  return `<div class="row ${allOut(it)?'soldout':''}" data-id="${it.id}">
+  const mk=M(it)||{}, ag=it.base?0:mk.ago||0;
+  return `<div class="row${thin(it)?' thin':''}" data-id="${it.id}">
     <div class="item"><div class="icon" style="--c:${CATC[it.catId]||'var(--accent)'}">${iconHtml(it)}</div>
-      <div class="nm"><b title="${it.n}">${it.n}${allOut(it)?'<span class="tag-sold" title="最新一小時沒有賣單；價格為最近一次實際成交">缺貨</span>':''}</b>${it.en&&it.en!==it.n?`<span>${it.en}</span>`:''}</div></div>
-    <div class="vol">${(it.vol||0).toLocaleString()}<small>近1h ${(it.vol1||0).toLocaleString()}</small></div>
+      <div class="nm"><b title="${it.n}">${it.n}${ag?`<span class="tag-age" title="最近一次成交在 ${span(ag)}">${agoTxt(ag)}</span>`:''}</b>${it.en&&it.en!==it.n?`<span>${it.en}</span>`:''}</div></div>
+    <div class="vol">${V(it,'vol').toLocaleString()}<small>近1h ${V(it,'vol1').toLocaleString()}</small></div>
     <div class="sparkcell">${mk.sp?spark(mk.sp, mk.d7):''}</div>
     <div class="price">${priceHtml(it)}</div>
     <div class="chg">${it.base?'':`<div><span class="d7lbl">24h</span> ${chgTxt(mk.d1)}</div><div><span class="d7lbl">7天</span> ${chgTxt(mk.d7)}</div>`}</div>
@@ -574,7 +596,7 @@ function renderList(){
   const tf=t=>new Date(t).toLocaleString('zh-TW',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'});
   const hint=q?`<div class="scopehint">在<b>全部分類</b>找「${esc(q)}」：${r.length} 項</div>`
     : hotView?`<div class="hotbar"><div class="seg">${[['1','近 1 小時'],['24','近 24 小時']].map(([k,l])=>`<button class="${k===curHot?'on':''}" data-hot="${k}">${l}</button>`).join('')}</div><span class="cap">${tf(T.updated-(curHot==='1'?1:24)*3.6e6)}–${tf(T.updated)} 成交總值（神聖石）${hotIds().length>=30?'前 30 名':`排名，共 ${hotIds().length} 項有成交`}</span></div>`:'';
-  if(!r.length){ $("#list").innerHTML=hint+`<div class="empty">查無結果${scope!=='all'?'，可試試範圍「全部」':''}</div>`; return; }
+  if(!r.length){ $("#list").innerHTML=hint+`<div class="empty">${q?`找不到「${esc(q)}」：7 天內沒有成交紀錄的物品不會列出`:'查無結果'}${scope!=='all'?'，可試試範圍「全部」':''}</div>`; return; }
   if(grouped&&!hotView){ // 分組時在每個小分類裡套用排序（同 POE1）：r 已排好，分組保留組內順序
     const map=new Map();
     for(const it of r){ if(!map.has(it.group)) map.set(it.group,[]); map.get(it.group).push(it); }
@@ -610,9 +632,9 @@ $(".controls").addEventListener('input',markDirty); $(".controls").addEventListe
 $("#q").addEventListener('input',()=>{ $("#clr").style.display=$("#q").value?'block':'none'; updateCounts(); renderSide(); renderList(); save(); });
 $("#clr").addEventListener('click',()=>{ $("#q").value=''; $("#clr").style.display='none'; updateCounts(); renderSide(); renderList(); save(); });
 $("#sort").addEventListener('change',e=>setSort(e.target.value));
-function setSort(k){ sortKey=k; $("#sort").value=k;
+function setSort(k,keep=true){ sortKey=k; $("#sort").value=k;
   document.querySelectorAll('.listhead button').forEach(b=>{b.classList.toggle('on',k!=='game'); b.dataset.dir=k.endsWith('asc')?'↑':'↓';});
-  try{localStorage.setItem('poe2Sort',k)}catch{} renderList(); markDirty(); save(); }
+  if(keep) try{localStorage.setItem('poe2Sort',k)}catch{} renderList(); markDirty(); save(); }
 /* 桌面：點「價格」表頭排序：高→低 → 低→高 → 遊戲順序 */
 document.querySelectorAll('.listhead button').forEach(b=>b.addEventListener('click',()=>setSort(sortKey==='d-desc'?'d-asc':sortKey==='d-asc'?'game':'d-desc')));
 $("#grp").addEventListener('change',e=>{grouped=e.target.checked; try{localStorage.setItem('grouped',grouped?'1':'0')}catch{} renderList(); save();});
@@ -627,6 +649,7 @@ $("#list").addEventListener('click',e=>{const hb=e.target.closest('[data-hot]');
   if(hb){ curHot=hb.dataset.hot; try{localStorage.setItem('hotRange','h'+curHot)}catch{} updateCounts(); renderSide(); renderList(); save(); return; }
   const cb=e.target.closest('[data-copy]');
   if(cb){ copyText(cb.dataset.copy).then(()=>{ cb.textContent='已複製 ✓'; cb.classList.add('ok'); setTimeout(()=>{cb.textContent='複製'; cb.classList.remove('ok');},1500); }); return; }
+  if(e.target.closest('[data-fold]')){ const row=e.target.closest('.row'); expanded=null; renderList(); const el=document.querySelector(`.row[data-id="${CSS.escape(row.dataset.id)}"]`); if(el&&el.getBoundingClientRect().top<0) el.scrollIntoView({block:'center'}); return; }
   if(e.target.closest('.detail')) return; // 在明細裡選字不收起
   const row=e.target.closest('.row'); if(!row)return; expanded=expanded===row.dataset.id?null:row.dataset.id; renderList();});
 // 點清單以外的地方收起明細（同 POE1）
@@ -634,6 +657,11 @@ document.addEventListener('click',e=>{ if(expanded&&!e.target.closest('.row')){ 
 // 複製到剪貼簿；不支援時改用舊方法
 function copyText(t){ if(navigator.clipboard?.writeText) return navigator.clipboard.writeText(t).catch(legacy); return Promise.resolve(legacy());
   function legacy(){ const a=document.createElement('textarea'); a.value=t; a.style.cssText='position:fixed;opacity:0'; document.body.append(a); a.select(); document.execCommand('copy'); a.remove(); } }
+// 「/」快速搜尋（GitHub、YouTube 等慣例）；在搜尋框按 Esc 清除
+document.addEventListener('keydown',e=>{
+  if(e.key==='/'&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName)){ e.preventDefault(); $("#q").focus(); $("#q").select(); }
+  else if(e.key==='Escape'&&document.activeElement===$("#q")&&$("#q").value) $("#clr").click(); });
+if(matchMedia('(hover:hover)').matches) $("#q").placeholder='搜尋物品名稱（中文或英文）　按 / 快速搜尋';
 // 回到頂端
 addEventListener('scroll',()=>$("#totop").classList.toggle('show',scrollY>innerHeight),{passive:true});
 $("#totop").addEventListener('click',()=>scrollTo({top:0,behavior:'smooth'}));
@@ -649,8 +677,12 @@ function showItem(it){
   const el=document.querySelector(`.row[data-id="${CSS.escape(it.id)}"]`);
   if(el){ el.classList.add('justcopied'); el.scrollIntoView({block:'center'}); setTimeout(()=>el.classList.remove('justcopied'),1400); }
 }
+// 查不到：收起上一個物品、清單改搜這個名稱（顯示查無結果），捲回頂端並跳提示，避免把上一個物品的價格看成這個的
 function noPrice(t){ const nm=String(t).split(/\r?\n/).map(l=>l.trim()).find(l=>l&&!/^[^:：]{1,12}[:：]\s/.test(l))??'這個物品';
-  $("#clip").classList.add('miss'); $("#clip").innerHTML=`<b>${escH(nm)}</b>　通貨交換裡沒有這個物品，只有能用通貨交換的才有價格`; }
+  const msg='7 天內沒有成交紀錄（沒人交易，或不是通貨交換的物品）';
+  $("#clip").classList.add('miss'); $("#clip").innerHTML=`<b>${escH(nm)}</b>　${msg}`;
+  expanded=null; if(nm!=='這個物品'){ $("#q").value=nm; $("#clr").style.display='block'; } updateCounts(); renderSide(); renderList(); markDirty(); save(); scrollTo(0,0);
+  const ts=$("#toast"); ts.textContent=`「${nm}」${msg}`; ts.classList.add('show'); clearTimeout(noPrice.t); noPrice.t=setTimeout(()=>ts.classList.remove('show'),4000); }
 function itemFromText(text){
   const ls=String(text??'').split(/\r?\n/), end=ls.findIndex(l=>/^-{3,}$/.test(l.trim()));
   for(const l of (end<0?ls:ls.slice(0,end)).map(l=>l.trim()).filter(l=>l&&!/^[^:：]{1,12}[:：]\s/.test(l))){
@@ -669,13 +701,15 @@ function save(){ const h=new URLSearchParams();
   if(!grouped)h.set('grp','0'); if(curHot!=='1')h.set('hot',curHot); const q=$("#q").value.trim(); if(q)h.set('q',q);
   history.replaceState(null,'',h.toString()?'#'+h:location.pathname+location.search); }
 (function load(){ const h=new URLSearchParams(location.hash.slice(1));
+  // 網址有設定（分享連結）時以網址為準，不套用這台瀏覽器記住的設定；網址沒帶的就是預設值
+  const ls=k=>{ if(location.hash.length>1) return null; try{return localStorage.getItem(k)}catch{return null} };
   if(h.get('cat')==='hot'||(T.cats||[]).some(c=>c.k===h.get('cat'))) curCat=h.get('cat');
-  let m0=null; try{m0=localStorage.getItem('mode')}catch{} const sc=h.get('scope')||(m0==='buyable'?'stock':m0); if(['traded','stock'].includes(sc)) scope=sc; // 記住選擇（同 POE1）
-  let g0=null; try{g0=localStorage.getItem('grouped')}catch{} grouped=(h.get('grp')??g0)!=='0'; $("#grp").checked=grouped;
-  let hr0=null; try{hr0=localStorage.getItem('hotRange')}catch{} curHot=(h.get('hot')||hr0?.replace('h',''))==='24'?'24':'1'; // 熱門時段：預設近 1 小時（同 POE1），記住選擇
+  const m0=ls('mode'); const sc=h.get('scope')||(m0==='buyable'?'stock':m0); if(['traded','stock'].includes(sc)) scope=sc; // 記住選擇（同 POE1）
+  const g0=ls('grouped'); grouped=(h.get('grp')??g0)!=='0'; $("#grp").checked=grouped;
+  const hr0=ls('hotRange'); curHot=(h.get('hot')||hr0?.replace('h',''))==='24'?'24':'1'; // 熱門時段：預設近 1 小時（同 POE1），記住選擇
   $("#q").value=h.get('q')||''; $("#clr").style.display=$("#q").value?'block':'none';
   document.querySelectorAll('#scope button').forEach(x=>x.classList.toggle('on',x.dataset.s===scope));
-  let s0=null; try{s0=localStorage.getItem('poe2Sort')}catch{} const k=h.get('sort')||s0; renderAll(); setSort([...$("#sort").options].some(o=>o.value===k)?k:'game');
+  const s0=ls('poe2Sort'); const k=h.get('sort')||s0; renderAll(); setSort([...$("#sort").options].some(o=>o.value===k)?k:'game',false); // 載入時不寫回，免得分享連結蓋掉自己記住的排序
 })();
 </script>
 </body>

@@ -114,7 +114,7 @@ const info = id => {
 }
 
 // ---- 3. 價格：神聖石價只看「物品↔神聖石」、崇高石價只看「物品↔崇高石」的實際成交，互不換算（同 POE1 的混沌／神聖）----
-//   price = 最近一個有成交的小時的成交均價（付出量÷換得量）；最新一小時沒人賣標 soldOut。
+//   price = 最近一個有成交的小時的成交均價（付出量÷換得量）；soldOut＝最新一小時摘要裡沒有它的掛單紀錄（只給「近 1 小時在售」篩選用）。
 // ---- 4. 漲跌與走勢（成交量加權均價 VWAP，只用實際成交）----
 function market(C) {
   const listed = new Map() // 最新一小時「物品」在售數量
@@ -123,7 +123,8 @@ function market(C) {
     for (const [x, y] of [[a, b], [b, a]]) if (y === C && m.highest_stock[x] > 0) listed.set(x, [m.lowest_stock[x], m.highest_stock[x]])
   }
   const px = {} // 物品 id → 價格資料
-  for (const [i, d] of digests.entries()) for (const m of d.markets) {
+  // 往回看 7 天：24 小時內沒成交的物品（例：精髓、富豪石）也列出，價格取最近一次成交（灰色＋標幾天前）
+  for (const [i, d] of all.entries()) for (const m of d.markets) {
     if (m.league !== league || !Object.values(m.volume_traded).every(v => v > 0)) continue
     const [a, b] = m.market_pair
     for (const [x, y] of [[a, b], [b, a]]) {
@@ -131,12 +132,14 @@ function market(C) {
       const stock = listed.get(x)
       const q = (px[x] ??= { stock: stock ?? [0, 0], soldOut: !stock, vol24: 0, vol1: 0 })
       const v = m.volume_traded
-      q.vol24 += v[x]
+      if (i < HOURS) q.vol24 += v[x]
+      else if (q.vol24) continue    // 24 小時內有成交的物品：價格照舊只看 24 小時
       if (i === 0) q.vol1 += v[x]   // 最新一小時成交量（熱門·近1h 用）
       const avg = v[y] / v[x], lo = Math.min(m.lowest_ratio[y] / m.lowest_ratio[x], m.highest_ratio[y] / m.highest_ratio[x]),
             hi = Math.max(m.lowest_ratio[y] / m.lowest_ratio[x], m.highest_ratio[y] / m.highest_ratio[x])
       // 每小時賣家的最高/最低成交價；超過均價 3 倍或不到 1/3 視為掛錯單，用均價
-      if ((q.h ??= []).length < SELL_HOURS) q.h.push([lo < avg / 3 ? avg : lo, hi > avg * 3 ? avg : hi])
+      // 只取最近一次成交起 24 小時內的時段（24h 內沒成交的物品才不會混到一週前的價格）
+      if ((q.h ??= []).length < SELL_HOURS && (q.ago == null || i - q.ago < HOURS)) q.h.push([lo < avg / 3 ? avg : lo, hi > avg * 3 ? avg : hi])
       if (q.price) continue
       Object.assign(q, { price: avg, ago: i, range: [lo, hi], volH: v[x] }) // 區間、成交量都是這個時段的（同 POE1）
     }
@@ -211,7 +214,7 @@ const rateOf = metaId => { const it = items.find(i => i.id === metaId); return i
 const RX = rateOf(EXALT) || 100
 const w = (it, k) => (it.div ? it.div * it[k] : 0) + (it.ex ? it.ex.price * it.ex[k] / RX : 0)
 const worth = it => w(it, 'vol'), worth1 = it => (it.div ? it.div * it.vol1 : 0) + (it.ex ? it.ex.price * it.ex.vol1 / RX : 0)
-const hot = [...items].filter(i => !i.base).sort((a, b) => worth(b) - worth(a)).slice(0, 30).map(i => i.id)
+const hot = [...items].filter(i => !i.base && worth(i) > 0).sort((a, b) => worth(b) - worth(a)).slice(0, 30).map(i => i.id)
 const hot1 = [...items].filter(i => !i.base && worth1(i) > 0).sort((a, b) => worth1(b) - worth1(a)).slice(0, 30).map(i => i.id)
 
 // 分類清單：照官方 trade2 排序，只留有物品的；每類取「神聖石成交總值最高」的物品圖示當 icon
@@ -234,5 +237,5 @@ const data = {
 fs.writeFileSync(path.join(here, 'data-poe2.js.tmp'), 'window.TW_DATA = ' + JSON.stringify(data))
 fs.renameSync(path.join(here, 'data-poe2.js.tmp'), path.join(here, 'data-poe2.js'))
 const unres = items.filter(i => i.unresolved).length
-console.log(`${league}：${items.length} 種（神聖石價 ${items.filter(i => i.div).length}、崇高石價 ${items.filter(i => i.ex).length}、只有崇高石 ${items.filter(i => !i.div).length}），${cats.length} 分類，1 神聖 ≈ ${data.rateExalted} 崇高 / ${data.rateChaos} 混沌，` +
+console.log(`${league}：${items.length} 種（24h 有成交 ${items.filter(i => i.vol || i.ex?.vol).length}、神聖石價 ${items.filter(i => i.div).length}、崇高石價 ${items.filter(i => i.ex).length}、只有崇高石 ${items.filter(i => !i.div).length}），${cats.length} 分類，1 神聖 ≈ ${data.rateExalted} 崇高 / ${data.rateChaos} 混沌，` +
   `未解析繁中 ${unres} 種（${(100 - unres / items.length * 100).toFixed(0)}% 已對照），資料到 ${new Date(data.updated).toLocaleString('zh-TW')}`)
