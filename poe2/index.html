@@ -72,7 +72,7 @@ html[data-theme="light"] header{background:linear-gradient(180deg,rgba(238,243,2
 .app>aside,.app>section{min-width:0}
 .side{position:sticky; top:76px; align-self:start; max-height:calc(100vh - 92px); overflow:auto; scrollbar-width:thin}
 .league{display:flex; align-items:center; gap:8px; font-family:var(--serif); font-size:16px; color:var(--ink); padding:4px 8px 12px}
-.fbtn,.sheethead,.backdrop,.sarr{display:none}
+.fbtn,.sheethead,.backdrop,.sarr,.stockbtn{display:none}
 .legend{font-size:12px; color:var(--ink3); padding:2px 2px 8px}
 /* 資料時間（同 POE1）：超過 150 分鐘沒新資料轉紅色警告 */
 .stamp{display:flex; flex-wrap:wrap; align-items:center; gap:2px 12px; font-size:12.5px; color:var(--ink3); padding:2px 2px 6px}
@@ -261,7 +261,16 @@ footer b{color:var(--ink2)}
   .fbtn{display:inline-flex}
   .app{padding-top:4px; gap:6px}
   .controls{margin-bottom:10px}
-  body:not(.sheet) .controls>:not(.search){display:none}
+  body:not(.sheet) .controls>:not(.search):not(.stockbtn){display:none}
+  /* 手機：「只看有人賣」常駐在搜尋框旁，不用打開面板（面板裡已有同一個範圍選項，面板開著時隱藏） */
+  .stockbtn{display:inline-flex; align-items:center; gap:6px; flex:0 0 auto; height:42px; padding:0 13px; border-radius:10px; border:1px solid var(--line2); background:var(--panel); color:var(--ink2); font:600 13px var(--sans); cursor:pointer}
+  .stockbtn i{width:8px; height:8px; border-radius:50%; border:1.5px solid var(--ink3)}
+  .stockbtn .num{color:var(--ink3); font-size:11px; font-weight:400; font-variant-numeric:tabular-nums}
+  .stockbtn[aria-pressed="true"]{background:var(--accent); border-color:var(--accent); color:#06121a}
+  .stockbtn[aria-pressed="true"] i{background:#06121a; border-color:#06121a}
+  .stockbtn[aria-pressed="true"] .num{color:inherit; opacity:.75}
+  body.sheet .stockbtn{display:none}
+  .search{min-width:0}
   body.sheet .sheetcats{display:block; flex:1 1 100%}
   .sclbl{font-size:12px; color:var(--ink3); margin:4px 0 6px}
   /* 面板內分類：固定三欄等寬，長名稱換行不截斷 */
@@ -349,8 +358,9 @@ footer b{color:var(--ink2)}
       <div class="pills" id="scope">
         <button class="on" data-s="all">全部<span class="num" id="n-all"></span></button>
         <button data-s="traded" title="24 小時內有成交">有成交價<span class="num" id="n-traded"></span></button>
-        <button data-s="stock" title="有成交價，且最新一小時有人掛賣（不保證現在仍有貨）">近 1 小時在售<span class="num" id="n-stock"></span></button>
+        <button data-s="stock" title="有成交價，且最新一小時有人掛賣（不保證現在仍有貨）">近 1 小時有人賣<span class="num" id="n-stock"></span></button>
       </div>
+      <button type="button" class="stockbtn" id="stockbtn" aria-pressed="false" title="只看最新一小時有人掛賣的物品（不保證現在仍有貨）"><i></i>有人賣<span class="num" id="n-stock2"></span></button>
       <select class="sort" id="sort" autocomplete="off">
         <option value="game">遊戲順序</option>
         <option value="d-desc">神聖石 高→低</option>
@@ -422,7 +432,7 @@ const E=it=>exReal(it)?.sell;                    // 崇高石參考價（崇高�
 const M=it=>it.div==null?it.ex:(it.ex&&(it.ex.ago||0)<(it.ago||0)?it.ex:it);
 // 排序用：以較新的那個市場為準，沒有的用匯率換算補上，才不會整批排到最後（顯示仍只用實際成交）
 const Ps=it=>M(it)===it?P(it):it.ex?it.ex.sell/RATE:undefined, Es=it=>E(it)??(P(it)!=null?P(it)*RATE:undefined);
-// 近 1 小時在售（篩選用）：任一有成交的市場在最新一小時摘要裡有掛單紀錄
+// 近 1 小時有人賣（篩選用）：任一有成交的市場在最新一小時摘要裡有掛單紀錄
 const allOut=it=>!it.base&&[it.div!=null?it:null,it.ex].filter(Boolean).every(q=>q.soldOut);
 // 量少（參考 poe.ninja 的 low confidence）：最近只有 1 個小時有成交，價格可能是單筆，淡化顯示
 const thin=it=>!it.base&&V(it,'vol')>0&&(M(it)?.sellN||0)<=1; // 24h 沒成交的已經是灰色＋標幾天前，不再重複淡化
@@ -514,12 +524,12 @@ function sideArrows(){ const sl=$("#side"), max=sl.scrollWidth-sl.clientWidth;
   $(".sarr.l").hidden=sl.scrollLeft<=2; $(".sarr.r").hidden=sl.scrollLeft>=max-2; }
 
 // ---- 篩選範圍 ----
-// 顯示範圍（同 POE1）：全部／有成交價＝24h 內有成交／近 1 小時在售＝有成交價且最新一小時有人掛賣
+// 顯示範圍（同 POE1）：全部／有成交價＝24h 內有成交／近 1 小時有人賣＝有成交價且最新一小時有人掛賣（POE1 叫「近 1 小時在售」，同一定義）
 function inScope(d){ if(scope==='traded') return V(d,'vol')>0; if(scope==='stock') return V(d,'vol')>0&&!allOut(d); return true; }
 function updateCounts(){ // 數字跟著目前分類
   const cc=effCat(), hr=hotRank(), base=DATA.filter(d=>inCat(d,cc,hr));
   setTxt('n-traded', base.filter(d=>V(d,'vol')>0).length);
-  setTxt('n-stock', base.filter(d=>V(d,'vol')>0&&!allOut(d)).length);
+  const ns=base.filter(d=>V(d,'vol')>0&&!allOut(d)).length; setTxt('n-stock', ns); setTxt('n-stock2', ns);
   setTxt('n-all', base.length);
 }
 
@@ -639,7 +649,8 @@ function setSort(k,keep=true){ sortKey=k; $("#sort").value=k;
 document.querySelectorAll('.listhead button').forEach(b=>b.addEventListener('click',()=>setSort(sortKey==='d-desc'?'d-asc':sortKey==='d-asc'?'game':'d-desc')));
 $("#grp").addEventListener('change',e=>{grouped=e.target.checked; try{localStorage.setItem('grouped',grouped?'1':'0')}catch{} renderList(); save();});
 $("#scope").addEventListener('click',e=>{const b=e.target.closest('button'); if(!b)return; setScope(b.dataset.s); save();});
-function setScope(v){ scope=v; try{localStorage.setItem('mode',v==='stock'?'buyable':v)}catch{} document.querySelectorAll('#scope button').forEach(x=>x.classList.toggle('on',x.dataset.s===v)); renderSide(); renderList(); }
+function setScope(v){ scope=v; try{localStorage.setItem('mode',v==='stock'?'buyable':v)}catch{} document.querySelectorAll('#scope button').forEach(x=>x.classList.toggle('on',x.dataset.s===v)); $("#stockbtn").setAttribute("aria-pressed",v==='stock'); renderSide(); renderList(); }
+$("#stockbtn").addEventListener('click',()=>{ setScope(scope==='stock'?'all':'stock'); updateCounts(); markDirty(); save(); toList(); });
 function themeLbl(){ const l=document.documentElement.dataset.theme==='light'; $("#theme").title=$("#theme").ariaLabel=l?'目前淺色，切換為深色':'目前深色，切換為淺色';
   document.querySelector('meta[name="theme-color"]').content=l?'#e9eef3':'#0a0e13'; }
 $("#theme").addEventListener('click',()=>{const h=document.documentElement, l=h.dataset.theme!=='light'; h.dataset.theme=l?'light':''; try{localStorage.setItem('theme',l?'light':'dark')}catch{} themeLbl();});
@@ -662,6 +673,7 @@ document.addEventListener('keydown',e=>{
   if(e.key==='/'&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName)){ e.preventDefault(); $("#q").focus(); $("#q").select(); }
   else if(e.key==='Escape'&&document.activeElement===$("#q")&&$("#q").value) $("#clr").click(); });
 if(matchMedia('(hover:hover)').matches) $("#q").placeholder='搜尋物品名稱（中文或英文）　按 / 快速搜尋';
+else if(innerWidth<=860) $("#q").placeholder='搜尋物品（中英文）'; // 手機旁邊有「有人賣」鈕，完整提示會被截斷
 // 回到頂端
 addEventListener('scroll',()=>$("#totop").classList.toggle('show',scrollY>innerHeight),{passive:true});
 $("#totop").addEventListener('click',()=>scrollTo({top:0,behavior:'smooth'}));
@@ -708,7 +720,7 @@ function save(){ const h=new URLSearchParams();
   const g0=ls('grouped'); grouped=(h.get('grp')??g0)!=='0'; $("#grp").checked=grouped;
   const hr0=ls('hotRange'); curHot=(h.get('hot')||hr0?.replace('h',''))==='24'?'24':'1'; // 熱門時段：預設近 1 小時（同 POE1），記住選擇
   $("#q").value=h.get('q')||''; $("#clr").style.display=$("#q").value?'block':'none';
-  document.querySelectorAll('#scope button').forEach(x=>x.classList.toggle('on',x.dataset.s===scope));
+  document.querySelectorAll('#scope button').forEach(x=>x.classList.toggle('on',x.dataset.s===scope)); $("#stockbtn").setAttribute("aria-pressed",scope==='stock');
   const s0=ls('poe2Sort'); const k=h.get('sort')||s0; renderAll(); setSort([...$("#sort").options].some(o=>o.value===k)?k:'game',false); // 載入時不寫回，免得分享連結蓋掉自己記住的排序
 })();
 </script>
