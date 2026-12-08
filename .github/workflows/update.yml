@@ -49,11 +49,17 @@ jobs:
       - name: Build POE2 prices
         run: node poe2/price-poe2.mjs --no-open
         continue-on-error: true
+      # POE2 傳奇物品：查台服交易站（官方有查詢次數限制，由腳本自己控管：每小時最多 25 次、避開 :20–:40 那一輪、
+      # 官方使用量到 70% 就停、被擋就停到解封）；失敗就沿用上一份 uniques-poe2.js，不擋發布
+      - name: POE2 unique prices
+        run: node poe2/uniques-poe2.mjs
+        continue-on-error: true
+        timeout-minutes: 6
       # 小程式：原始碼與編好的 exe 都在 app/（exe 由 app/build-exe.cmd 以 Windows 內建編譯器產生）
       # app-version.json：小程式的自動更新會讀它（版本號取自原始碼的 Version 常數，校驗碼由 exe 算出，簽章由發布者本機產生）
       - run: |
           mkdir _site && cp index.html data.js filter.html filter.js pob-data.js app/TwPriceOverlay.exe _site/
-          mkdir _site/poe2 && cp poe2/index.html poe2/data-poe2.js poe2/desc-poe2.js poe2/hist-poe2.js _site/poe2/
+          mkdir _site/poe2 && cp poe2/index.html poe2/data-poe2.js poe2/desc-poe2.js poe2/hist-poe2.js poe2/uniques-poe2.js _site/poe2/
           # 網站版本＝最新一次程式碼提交（每小時更新資料不算新版本）：寫進頁面，頁面再跟 version.json 比對，告訴使用者是不是最新版
           v=$(git log -1 --format=%h); vt=$(git log -1 --format=%ct)
           sed -i "s/__VERT__/$vt/g; s/__VER__/$v/g" _site/index.html _site/filter.html

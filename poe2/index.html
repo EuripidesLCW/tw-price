@@ -425,26 +425,32 @@ footer b{color:var(--ink2)}
     </section>
 
     <footer>
-      資料來源：POE2 台服遊戲內通貨交換官方每小時成交摘要（<b>webtw.poecdn.com</b>），每 20 分鐘自動更新。<b>神聖石本位</b>——價格是「掛單賣參考價」——最近 6 個有成交的小時裡，每小時賣家賣到的最高價取中位數（只用實際成交，不跨幣換算）；下排崇高石：崇高石市場有成交就是實際成交價，沒有就以匯率換算並標「≈」（1 神聖 ≈ <span id="rateEx2">—</span> 崇高）。「市場成交」是全部交易對的成交值換算成神聖石（物品↔物品的交易對不算）；混沌石匯率取「混沌石↔神聖石」的最近一次成交，台服混沌市場很小，僅供參考。24 小時內沒成交的物品列出 7 天內最近一次成交，標「幾小時前／幾天前」。<br>
+      資料來源：POE2 台服遊戲內通貨交換官方每小時成交摘要（<b>webtw.poecdn.com</b>），每 20 分鐘自動更新。<b>神聖石本位</b>——價格是「掛單賣參考價」——最近 6 個有成交的小時裡，每小時賣家賣到的最高價取中位數（只用實際成交，不跨幣換算）；下排崇高石：崇高石市場有成交就是實際成交價，沒有就以匯率換算並標「≈」（1 神聖 ≈ <span id="rateEx2">—</span> 崇高）。「市場成交」是全部交易對的成交值換算成神聖石（物品↔物品的交易對不算）；混沌石匯率取「混沌石↔神聖石」的最近一次成交，台服混沌市場很小，僅供參考。24 小時內沒成交的物品列出 7 天內最近一次成交，標「幾小時前／幾天前」。<b>傳奇物品</b>不在通貨交換裡，改查台服交易站（<b>pathofexile.tw</b>）的在線掛單：最便宜的最多 10 筆換算成神聖石，去掉最低的 1/5 後取中位數；官方查詢有次數限制，每小時只查 25 件，價格排名前面、價格變動大的優先，其餘一天一次，所以每件都標查詢時間。掛單價不等於成交價，僅供參考。<br>
       分類依官方 trade2 交易站分組；小分類由物品類型細分。漲跌採台股慣例：<span style="color:var(--up)">紅▲漲</span>、<span style="color:var(--down)">綠▼跌</span>。
       <div class="note">物品名稱與圖示取自官方台服交易站，官方資料缺的少數物品用流亡2編年史的譯名。物品敘述取自 <a href="https://poe2db.tw/tw/" target="_blank" rel="noopener">流亡2編年史（poe2db.tw）</a>，內容採 <a href="https://creativecommons.org/licenses/by-nc-sa/3.0/" target="_blank" rel="noopener">CC BY-NC-SA 3.0</a> 授權。</div>
     </footer>
   </section>
 </main>
 
-<script>/* 帶分鐘時間戳，避免瀏覽器/CDN 快取舊價格 */document.write('<script src="data-poe2.js?t='+Math.floor(Date.now()/6e4)+'"><\/script>')</script>
+<script>/* 帶分鐘時間戳，避免瀏覽器/CDN 快取舊價格 */{const t=Math.floor(Date.now()/6e4); document.write('<script src="data-poe2.js?t='+t+'"><\/script><script src="uniques-poe2.js?t='+t+'"><\/script>')}</script>
 <script>
 // 資料用 let：自動更新時整份換掉（setData）
 let T, DATA, RATE, byId, DIV, EX;
 // 通貨圖示（神聖石/崇高石），掃一眼就知道是哪種幣
 // 圖示＋單字＋顏色三重提示：兩種幣的小圖示長得很像，單靠圖示分不出來
 const curImg=(id,alt,u)=>{const i=byId[id]?.img; return (i?`<img class="cur" src="${i}" alt="" title="${alt}">`:'')+`<span class="u">${u}</span>`;};
-function setData(d){ T=d||{items:[],cats:[],hot:[],hot1:[],league:'',updated:0,rateExalted:100}; DATA=T.items||[]; RATE=T.rateExalted||100;
-  byId=Object.fromEntries(DATA.map(d=>[d.id,d]));
+function setData(d){ T=d||{items:[],cats:[],hot:[],hot1:[],league:'',updated:0,rateExalted:100}; DATA=[...(T.items||[])]; RATE=T.rateExalted||100;
+  mergeUniq(); byId=Object.fromEntries(DATA.map(d=>[d.id,d]));
   DIV=curImg('Metadata/Items/Currency/CurrencyModValues','神聖石','神'); EX=curImg('Metadata/Items/Currency/CurrencyAddModToRare','崇高石','崇'); }
+// 傳奇物品（uniques-poe2.js，查台服交易站的在線掛單）併進清單當一個分類，沿用搜尋／排序／貼上查價
+// 基底名稱放 bt 不放 en：貼上查價會比對 en，放 en 會讓同基底的稀有裝被認成這件傳奇
+const UCATS=['飾品','護甲','武器','藥劑','珠寶','地圖','聖域','胎贈'];
+function mergeUniq(){ const U=window.TW_UNIQ; T.cats=(T.cats||[]).filter(c=>c.k!=='Uniques'); if(!U?.items?.length) return;
+  U.items.forEach((x,i)=>DATA.push({id:'u:'+x.n, n:x.n, bt:x.base, u:x, cat:'傳奇物品', catId:'Uniques', group:x.cat, ord:9e5+(UCATS.indexOf(x.cat)+1)*1e3+i, img:x.img, div:x.p, sell:x.p}));
+  T.cats.push({k:'Uniques', name:'傳奇物品', icon:U.items.find(x=>x.img)?.img}); }
 setData(window.TW_DATA);
 // 分類代表色（冷調為主，區隔用）
-const CATC={Currency:"#d8b45a",Fragments:"#6ea0cf",Verisium:"#9fb6c9",Runes:"#8dc157",Expedition:"#c89a5a",Vaal:"#d06a52",Delirium:"#df7aa6",Breach:"#a985e0",Ritual:"#e0b24a",Abyss:"#4fc0b3",Essences:"#7fc1e0",UncutGems:"#7bc46a",LineageSupportGems:"#b088e0",Waystones:"#cf9a6a",Misc:"#8a99a8"};
+const CATC={Currency:"#d8b45a",Fragments:"#6ea0cf",Verisium:"#9fb6c9",Runes:"#8dc157",Expedition:"#c89a5a",Vaal:"#d06a52",Delirium:"#df7aa6",Breach:"#a985e0",Ritual:"#e0b24a",Abyss:"#4fc0b3",Essences:"#7fc1e0",UncutGems:"#7bc46a",LineageSupportGems:"#b088e0",Waystones:"#cf9a6a",Misc:"#8a99a8",Uniques:"#c7793a"};
 
 // 頁首
 const setTxt=(id,v)=>{const e=document.getElementById(id); if(e)e.textContent=v;};
@@ -469,7 +475,7 @@ const Ps=it=>P(it)??(it.ex?it.ex.sell/RATE:undefined), Es=it=>E(it)??(P(it)!=nul
 // 近 1 小時有人賣（篩選用）：任一有成交的市場在最新一小時摘要裡有掛單紀錄
 const allOut=it=>!it.base&&[it.div!=null?it:null,it.ex].filter(Boolean).every(q=>q.soldOut);
 // 量少（參考 poe.ninja 的 low confidence）：最近只有 1 個小時有成交，價格可能是單筆，淡化顯示
-const thin=it=>!it.base&&V(it,'vol')>0&&(M(it)?.sellN||0)<=1; // 24h 沒成交的已經是灰色＋標幾天前，不再重複淡化
+const thin=it=>!it.base&&!it.u&&V(it,'vol')>0&&(M(it)?.sellN||0)<=1; // 24h 沒成交的已經是灰色＋標幾天前，不再重複淡化
 // 兩個市場的成交量相加（單位都是「個」）
 const V=(it,k)=>it.base?(it[k]||0):(it.div!=null?(it[k]||0):0)+(it.ex?.[k]||0); // 神聖石本身的成交已含對崇高石的部分
 // 幾小時前／幾天前（ago 個整點時段之前）
@@ -484,6 +490,8 @@ const odd=(avg,[lo,hi])=>[lo<avg/3?'含異常低價成交（不到均價的 1/3�
 const pTitle=it=> `掛單賣參考價（最近 ${it.sellN} 個有成交的小時，賣家賣到的高價；成交均價 ${fmt(it.div)} 神）`+(it.ago?`（${span(it.ago)} 的成交，${agoTxt(it.ago)}）`:'');
 // 價格欄固定兩行：上＝神聖石、下＝崇高石（不隨價格高低換位置，上下對齊好比較）
 function priceHtml(it){
+  if(it.u){ const x=it.u; if(x.p==null) return `<div class="p1 na">—${DIV}</div><div class="p2">${x.c?'掛單沒有可換算的標價':'沒有在線掛單'}</div>`;
+    return `<div class="p1" title="在線最便宜的 ${x.k} 筆掛單（去掉最低的釣魚價）取中位數">${fmt(x.p)}${DIV}</div><div class="p2" title="神聖石價 × 匯率換算">≈ ${fmt(x.p*RATE)}${EX}</div>`; }
   if(it.base) return `<div class="p1">1.00${DIV}</div><div class="p2">= ${RATE}${EX}（基準）</div>`;
   if(it.id===EXID) return `<div class="p1">${fmt(1/RATE)}${DIV}</div><div class="p2">= 1.00${EX}</div>`;
   if(it.div==null){ const q=it.ex, st=q.ago?' stale':''; // 只有崇高石成交：上排神聖石留空，下排是崇高石實際成交價
@@ -522,13 +530,15 @@ function stamp(){ const el=$("#stamp"); if(!T.updated){ el.textContent=''; retur
          :Date.now()>nx?`<span>官方還沒發布下一個時段（原訂約 ${hm(nx)}），發布後自動更新</span>`:`<span>下一個時段約 ${hm(nx)} 後更新</span>`)
     +`<span>${T.generated?`雲端抓取 ${hm(T.generated)} · `:''}本頁檢查 ${hm(lastCheck)}（每 2 分鐘）</span>`; }
 // 自動更新（同 POE1）：每 2 分鐘、切回分頁時重新載入 data-poe2.js；內容有變就換上，有新的小時才跳提示，捲動位置不變
-function poll(){ const sc=document.createElement('script'); sc.src='data-poe2.js?t='+Date.now();
-  sc.onload=()=>{ sc.remove(); lastCheck=Date.now(); const N=window.TW_DATA;
-    if(N&&(N.generated!==T.generated||N.updated!==T.updated)){ const newHour=N.updated!==T.updated, y=scrollY;
-      setData(N); paintHead(); renderAll(); scrollTo(0,y);
+// 傳奇物品（uniques-poe2.js）也一起重抓：通貨抓價失敗沿用備援時，傳奇價仍可能有更新（抓不到就沿用舊的）
+const loadJs=(src,cb)=>{ const s=document.createElement('script'); s.src=src+'?t='+Date.now(); s.onload=()=>{ s.remove(); cb(true); }; s.onerror=()=>{ s.remove(); cb(false); }; document.head.append(s); };
+function poll(){ const u0=window.TW_UNIQ?.lastRun;
+  loadJs('uniques-poe2.js',()=>loadJs('data-poe2.js',ok=>{ if(!ok) return; lastCheck=Date.now(); const N=window.TW_DATA;
+    if(N&&(N.generated!==T.generated||N.updated!==T.updated||window.TW_UNIQ?.lastRun!==u0)){ const newHour=N.updated!==T.updated, y=scrollY;
+      setData(N); if(!T.cats.some(c=>c.k===curCat)&&!['all','hot'].includes(curCat)) curCat='all'; // 傳奇資料暫時清空（換聯盟）時不要卡在消失的分類
+      paintHead(); renderAll(); scrollTo(0,y);
       if(newHour){ const t=$("#toast"); t.textContent=`已更新到 ${span(0)} 的資料`; t.classList.add('show'); setTimeout(()=>t.classList.remove('show'),4000); }
-    } else stamp(); };
-  sc.onerror=()=>sc.remove(); document.head.append(sc); }
+    } else stamp(); })); }
 setInterval(poll,120e3);
 document.addEventListener('visibilitychange',()=>{ if(!document.hidden) poll(); });
 paintHead();
@@ -567,11 +577,13 @@ function sideArrows(){ const sl=$("#side"), max=sl.scrollWidth-sl.clientWidth;
 
 // ---- 篩選範圍 ----
 // 顯示範圍（同 POE1）：全部／有成交價＝24h 內有成交／近 1 小時有人賣＝有成交價且最新一小時有人掛賣（POE1 叫「近 1 小時在售」，同一定義）
-function inScope(d){ if(scope==='traded') return V(d,'vol')>0; if(scope==='stock') return V(d,'vol')>0&&!allOut(d); return true; }
+// 傳奇物品：有價格＝有成交價，有在線掛單＝有人賣
+const hasPx=d=>d.u?d.u.p!=null:V(d,'vol')>0, onSale=d=>d.u?d.u.p!=null&&d.u.c>0:V(d,'vol')>0&&!allOut(d);
+function inScope(d){ if(scope==='traded') return hasPx(d); if(scope==='stock') return onSale(d); return true; }
 function updateCounts(){ // 數字跟著目前分類
   const cc=effCat(), hr=hotRank(), base=DATA.filter(d=>inCat(d,cc,hr));
-  setTxt('n-traded', base.filter(d=>V(d,'vol')>0).length);
-  const ns=base.filter(d=>V(d,'vol')>0&&!allOut(d)).length; setTxt('n-stock', ns); setTxt('n-stock2', ns);
+  setTxt('n-traded', base.filter(hasPx).length);
+  const ns=base.filter(onSale).length; setTxt('n-stock', ns); setTxt('n-stock2', ns);
   setTxt('n-all', base.length);
 }
 
@@ -583,7 +595,7 @@ function filtered(){
   // 有搜尋字時搜全部分類（NN/g：預設全站搜尋，並標示範圍）
   const hr=hotRank(), hot=!q&&curCat==='hot';
   let r=DATA.filter(d=>(q||inCat(d,curCat,hr))&&inScope(d));
-  if(q) r=r.filter(d=>d.n.toLowerCase().includes(q)||(d.en||'').toLowerCase().includes(q));
+  if(q) r=r.filter(d=>d.n.toLowerCase().includes(q)||(d.en||'').toLowerCase().includes(q)||(d.bt||'').includes(q));
   const cmp={ 'game':hot?(a,b)=>hr.get(a.id)-hr.get(b.id):(a,b)=>a.ord-b.ord, // 排序選項同 POE1（神聖石／崇高石 高低）
     'd-desc':byPx(Ps,-1), 'd-asc':byPx(Ps,1), 'e-desc':byPx(Es,-1), 'e-asc':byPx(Es,1) }[sortKey]||((a,b)=>a.ord-b.ord);
   return r.sort(cmp);
@@ -681,7 +693,31 @@ function descBox(it){ const x=DESC()[it.id]; if(!x) return '';
   $("#list").addEventListener('pointerout',e=>{ if(e.target.closest('.nm b')&&!e.relatedTarget?.closest?.('.nm b')) hideTip(); });
   addEventListener('scroll',hideTip,{passive:true});
 }
+// 傳奇物品明細：交易站在線掛單的參考價、區間、掛單數、查詢時間
+const ckAgo=t=>{ const h=Math.floor((Date.now()-t)/3.6e6); return h<1?'不到 1 小時前':agoTxt(h); };
+function uniqDetail(it){ const x=it.u, U=window.TW_UNIQ||{}, d=new Date(x.t);
+  return `<div class="detail">
+    <div class="wide sec"><b>交易站在線掛單</b>${x.k===1?'<span class="thinTag" title="只有 1 筆在線掛單，可能不準">只有 1 筆，僅供參考</span>':''}</div>
+    <div><div class="k" title="在線最便宜的掛單（最多 10 筆），去掉最低的 1/5（常見的釣魚低價）後取中位數">參考價</div><div class="v">${x.p!=null?`${fmt(x.p)}${DIV}<span class="sub">≈${fmt(x.p*RATE)}崇</span>`:'—'}</div></div>
+    <div><div class="k">取用的掛單區間</div><div class="v">${x.p!=null?(x.lo===x.hi?fmt(x.lo):`${fmt(x.lo)}～${fmt(x.hi)}`)+DIV+`<span class="sub">${x.k} 筆</span>`:'—'}</div></div>
+    <div><div class="k">在線掛單</div><div class="v">${(x.c||0).toLocaleString()} 筆</div></div>
+    <div><div class="k">查詢時間</div><div class="v"><span class="nw">${d.getMonth()+1}/${d.getDate()} ${hm(x.t)}</span><span class="sub">${ckAgo(x.t)}</span></div></div>
+    ${x.pp&&x.p?`<div><div class="k">上次查詢</div><div class="v">${fmt(x.pp)}${DIV} ${chgTxt((x.p/x.pp-1)*100)}</div></div>`:''}
+    <div class="wide sub">聯盟：${escH(U.league||'—')}${U.league&&U.league!==T.league?`（交易站還沒開放「${escH(T.league)}」，暫用標準模式的價格）`:''}・各家掛單用的通貨依本頁匯率換算成神聖石</div>
+    <div class="wide sec"></div>
+    <div><div class="k">分類</div><div class="v">傳奇物品 · ${escH(it.group)}</div></div>
+    <div class="wide"><div class="k">名稱</div><div class="v">${escH(it.n)}<button type="button" class="cp" data-copy="${escH(it.n)}">複製</button><br><span class="sub">基底</span> ${escH(it.bt)}<button type="button" class="cp" data-copy="${escH(it.bt)}">複製</button></div></div>
+    <div class="wide foldrow"><button type="button" class="cp fold" data-fold>收起 ▲</button></div>
+  </div>`; }
 function rowHtml(it){
+  if(it.u) return `<div class="row" data-id="${escH(it.id)}">
+    <div class="item"><div class="icon" style="--c:${CATC.Uniques}">${iconHtml(it)}</div><div class="nm"><b title="${escH(it.n)}">${escH(it.n)}</b><span>${escH(it.bt)}</span></div></div>
+    <div class="vol">${(it.u.c||0).toLocaleString()}<small>在線掛單</small></div>
+    <div class="sparkcell"></div>
+    <div class="price">${priceHtml(it)}</div>
+    <div class="chg"><div><span class="d7lbl">查詢</span>${ckAgo(it.u.t)}</div></div>
+    ${expanded===it.id?uniqDetail(it):''}
+  </div>`;
   const det = expanded===it.id? `<div class="detail">
     ${it.base?'':pxBlock(it.div!=null?{...it,price:it.div}:null,'div',it)}
     ${it.id===EXID?'':pxBlock(it.ex,'ex',it)}
@@ -709,8 +745,9 @@ function renderList(){
   $("#sort").options[0].text=hotView?'排名順序':'遊戲順序';
   $("#grp").disabled=hotView; $("#grpl").textContent=hotView?'依小分類分組（熱門不分組）':'依小分類分組';
   const tf=t=>new Date(t).toLocaleString('zh-TW',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'});
+  const U=window.TW_UNIQ, uq=!q&&curCat==='Uniques'&&U?`<div class="scopehint">傳奇物品：台服交易站<b>${escH(U.league)}</b>在線最便宜的掛單，每小時查 25 件，貴的、價格變動大的優先；目前 ${U.total} 件有資料${U.league!==T.league?`<br>交易站還沒開放「${escH(T.league)}」，暫用標準模式的價格，開放後自動切換`:''}</div>`:'';
   const hint=q?`<div class="scopehint">在<b>全部分類</b>找「${esc(q)}」：${r.length} 項</div>`
-    : hotView?`<div class="hotbar"><div class="seg">${[['1','近 1 小時'],['24','近 24 小時']].map(([k,l])=>`<button class="${k===curHot?'on':''}" data-hot="${k}">${l}</button>`).join('')}</div><span class="cap">${tf(T.updated-(curHot==='1'?1:24)*3.6e6)}–${tf(T.updated)} 成交總值（神聖石）${hotIds().length>=30?'前 30 名':`排名，共 ${hotIds().length} 項有成交`}</span></div>`:'';
+    : uq? uq : hotView?`<div class="hotbar"><div class="seg">${[['1','近 1 小時'],['24','近 24 小時']].map(([k,l])=>`<button class="${k===curHot?'on':''}" data-hot="${k}">${l}</button>`).join('')}</div><span class="cap">${tf(T.updated-(curHot==='1'?1:24)*3.6e6)}–${tf(T.updated)} 成交總值（神聖石）${hotIds().length>=30?'前 30 名':`排名，共 ${hotIds().length} 項有成交`}</span></div>`:'';
   if(!r.length){ $("#list").innerHTML=hint+`<div class="empty">${q?`找不到「${esc(q)}」：7 天內沒有成交紀錄的物品不會列出`:'查無結果'}${scope!=='all'?'，可試試範圍「全部」':''}</div>`; return; }
   if(grouped&&!hotView){ // 分組時在每個小分類裡套用排序（同 POE1）：r 已排好，分組保留組內順序
     const map=new Map();
@@ -796,7 +833,7 @@ function showItem(it){
 }
 // 查不到：收起上一個物品、清單改搜這個名稱（顯示查無結果），捲回頂端並跳提示，避免把上一個物品的價格看成這個的
 function noPrice(t){ const nm=String(t).split(/\r?\n/).map(l=>l.trim()).find(l=>l&&!/^[^:：]{1,12}[:：]\s/.test(l))??'這個物品';
-  const msg='7 天內沒有成交紀錄（沒人交易，或不是通貨交換的物品）';
+  const msg=/^\s*(稀有度|Rarity)\s*[:：]\s*(傳奇|Unique)/m.test(t)?'傳奇物品還沒查到價格（交易站查詢有次數限制，每小時查 25 件，一輪約 18 小時）':'7 天內沒有成交紀錄（沒人交易，或不是通貨交換的物品）';
   $("#clip").classList.add('miss'); $("#clip").innerHTML=`<b>${escH(nm)}</b>　${msg}`;
   expanded=null; if(nm!=='這個物品'){ $("#q").value=nm; $("#clr").style.display='block'; } updateCounts(); renderSide(); renderList(); markDirty(); save(); scrollTo(0,0);
   const ts=$("#toast"); ts.textContent=`「${nm}」${msg}`; ts.classList.add('show'); clearTimeout(noPrice.t); noPrice.t=setTimeout(()=>ts.classList.remove('show'),4000); }

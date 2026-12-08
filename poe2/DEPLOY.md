@@ -13,6 +13,8 @@ POE2 查價頁是獨立的一塊，放在網站的 `/poe2/`。與 POE1 程式碼
 | `data-poe2.js` | 即時價格資料；CI 每次重新產生後部署。repo 裡留一份當備援（POE2 抓價失敗時沿用）| ✅（備援）|
 | `desc-poe2.js` | 物品敘述（流亡2編年史）；頁面開啟時載入一次。CI 只補抓新物品，repo 留一份當備援（雲端快取不見時從這份還原）| ✅（備援）|
 | `hist-poe2.js` | 7 天每小時價格歷史（明細的互動走勢圖）；每次從快取的每小時摘要重算，不另外保存。repo 留一份當備援 | ✅（備援）|
+| `uniques-poe2.mjs` | 傳奇物品價格：查台服交易站在線掛單，產出 `uniques-poe2.js`；自己控管官方查詢次數（見 §2）| ✅ |
+| `uniques-poe2.js` | 傳奇物品價格資料；狀態存在 `cache/uniques-state.json`，每次執行從狀態重新產生。repo 留一份當備援 | ✅（備援）|
 | `DEPLOY.md` | 本說明 | ✅ |
 | `cache/` | 對照表與每小時摘要快取，會自動重建（CI 用 actions/cache 保存）| ❌（`poe2/cache/` 已在 .gitignore）|
 
@@ -20,7 +22,7 @@ POE2 查價頁是獨立的一塊，放在網站的 `/poe2/`。與 POE1 程式碼
 
 ## 2. GitHub Actions（`.github/workflows/update.yml`，已加入，不改 POE1 既有步驟）
 
-這個 workflow 不 commit 資料，而是把檔案複製到 `_site` 直接部署到 Pages。POE2 加了三處：
+這個 workflow 不 commit 資料，而是把檔案複製到 `_site` 直接部署到 Pages。POE2 加了四處：
 
 ```yaml
       - uses: actions/cache@v4
@@ -32,12 +34,17 @@ POE2 查價頁是獨立的一塊，放在網站的 `/poe2/`。與 POE1 程式碼
       - name: Build POE2 prices   # ← 新增
         run: node poe2/price-poe2.mjs --no-open
         continue-on-error: true   # POE2 API 停擺時只跳過 POE2，不擋 POE1 發布
+      - name: POE2 unique prices  # ← 新增
+        run: node poe2/uniques-poe2.mjs
+        continue-on-error: true
+        timeout-minutes: 6
       - run: |
           mkdir _site && cp index.html data.js ... _site/
-          mkdir _site/poe2 && cp poe2/index.html poe2/data-poe2.js poe2/desc-poe2.js poe2/hist-poe2.js _site/poe2/   # ← 新增
+          mkdir _site/poe2 && cp poe2/index.html poe2/data-poe2.js poe2/desc-poe2.js poe2/hist-poe2.js poe2/uniques-poe2.js _site/poe2/   # ← 新增
 ```
 
 - 台服 API 維護或格式變動時，腳本往回最多找 48 小時，找不到就 exit 1、不覆寫 `data-poe2.js`，部署的是 repo 裡的備援資料；Actions 標黃色警示，POE1 照常發布。
+- **傳奇物品的查詢次數**（台服 trade2 搜尋上限 5/10秒、15/60秒、30/300秒、600/6小時，超過罰 60～3600 秒）：腳本每小時最多 25 次（上限的 25%）、每次間隔 12 秒、每輪最多 13 次；避開 :20–:40 那一輪（官方新資料那次更新不被拖慢）；每次查完讀 `X-Rate-Limit-Ip-State`，任一規則到 70% 或正在懲罰就結束這一輪；收到 429 記住 `Retry-After`，解封前完全不查。查詢紀錄存在 `cache/uniques-state.json`（actions/cache），快取不見時歸零重來，仍受 70% 保護。
 - 免金鑰、免 secret（只用公開 API + User-Agent），連的網域和 POE1 相同（webtw.poecdn.com、pathofexile.tw、repoe-fork.github.io）。node 22（CI）／v24（本機）。
 - POE2 會自動挑成交量最大的非標準聯盟，12/12 開新賽季後自動切換，不需改碼。
 
@@ -86,6 +93,7 @@ POE2 頁 header 有連到 `../` 的「POE1」鈕；POE1 的 `template.html`（`i
 | 貼上狀態 | 搜尋列下方顯示貼上結果；認得出是物品但沒有價格時：收起上一個物品、搜尋框換成該名稱（清單顯示找不到）、捲回頂端並跳提示「7 天內沒有成交紀錄」（測試：原本畫面停在上一個物品，提示在畫面外）；找到就把範圍放到全部、展開明細、閃一下、捲到中間（同 POE1）| 缺貨物品停在「近 1 小時在售」會一片空白，讓人以為壞了 |
 | 回到頂端 | 捲超過一個畫面高才出現（同 POE1）| 清單很長 |
 | 每小時走勢 | 明細的「7 天走勢」改成每小時互動圖：淡線連起每個有成交的小時（點）、底部成交量長條；滑鼠移上去／手機點一下顯示該小時的時段、成交均價、成交量（點圖以外才收）。Y 軸超過中位數 3 倍或不到 1/3 的小時壓在邊緣並註明「含異常成交」。資料 `hist-poe2.js`（[第幾小時前, 均價, 量]），頁面開啟時背景載入，載入完只重畫展開中的那一列；沒資料時退回 6 小時一點的小圖 | 2026-12-08 使用者選 B，但只要 7 天、不保存之前賽季，所以不做長期儲存；參考 poe2scout 物品歷史 |
+| 傳奇物品 | 側欄新增「傳奇物品」分類（併進同一個清單，沿用搜尋／排序／範圍／貼上查價）。價格＝台服交易站在線賣家最便宜的最多 10 筆，換算成神聖石（各通貨用本頁匯率），去掉最低的 1/5 後取中位數；列上標掛單數與查詢時間，明細有區間、上次價格與漲跌。分級：依當下價格排名（前 10% 每 3 小時、前 40% 每 12 小時、其餘 24 小時），上次和前一次價差 ≥30% 間隔減半；還沒查過的優先，查不完時最逾期的先查。只列已查過的物品。挑戰聯盟在交易站開放前用標準模式並明確標示，開放後自動切換、清掉舊價格。基底名稱放 `bt` 不放 `en`，否則貼上同基底的稀有裝會被認成傳奇 | 2026-12-08 使用者選方案 A（每小時 25 次、間隔 12 秒）＋分級；分級依使用者意見改成看排名與波動，不用固定金額（前期 1 神聖石就很貴、實況主帶動或頭目限定裝前期價格變化大）|
 | 物品敘述 | 桌面滑鼠移到名稱（虛線底線）跳出卡片，手機在明細裡「物品敘述」展開；來源流亡2編年史（poe2db.tw），每頁標示來源＋ CC BY-NC-SA 3.0。編年史只允許自己網域在瀏覽器讀，所以由抓價腳本在雲端抓：每個物品抓一次（`cache/desc-poe2.json`），沒抓到 7 天後再試；每次最多 60 頁、間隔 0.3 秒、總時間 60 秒，不拖住價格更新。官方繁中資料缺的物品順便用編年史的繁中名 | 2026-12-07 使用者要求（方案 A），覆蓋 270/271 |
 | 快速搜尋 | 桌面按 `/` 聚焦搜尋框（GitHub、YouTube 慣例），搜尋框內 Esc 清除；手機搜尋框 16px（iOS 小於 16px 聚焦會自動放大）| 測試：連續查價時搜尋框捲走、要 4 步 |
 | 記住設定 | 網址有帶設定（分享連結）時完全以網址為準、不讀也不覆寫 localStorage；網址沒帶才用記住的值。排序存 `poe2Sort`；分組、範圍、熱門時段、主題和 POE1 共用 `grouped`／`mode`／`hotRange`／`theme`，**值對齊 POE1**（`buyable`、`h1`/`h24`）| 兩站同網域，localStorage 共用；POE1、POE2 的排序選項不同所以分開存 |
