@@ -322,6 +322,16 @@ fs.writeFileSync(descCache + '.tmp', JSON.stringify(descs)); fs.renameSync(descC
 fs.writeFileSync(descOut + '.tmp', 'window.TW_DESC = ' + JSON.stringify(descHit)); fs.renameSync(descOut + '.tmp', descOut)
 console.log(`物品敘述（流亡2編年史）：${Object.keys(descHit).length}/${items.length} 種，本次新抓 ${descFetched} 頁`)
 
+// ---- 7. 每小時價格歷史（明細的互動走勢圖）：7 天內每個有成交的小時 [第幾小時前, 成交均價, 成交量]，點開明細才載入 ----
+const hourly = s => s && s.flatMap((h, i) => h ? [[i, +(h[1] / h[0]).toPrecision(4), Math.round(h[0])]] : [])
+const hist = {}
+for (const it of items) {
+  const d = !it.base && it.div != null && hourly(sums[it.id]), e = hourly(EXM.sums[it.id]) // 神聖石本身只有崇高石市場
+  if (d?.length || e?.length) hist[it.id] = { ...(d?.length && { div: d }), ...(e?.length && { ex: e }) }
+}
+fs.writeFileSync(path.join(here, 'hist-poe2.js.tmp'), 'window.TW_HIST = ' + JSON.stringify({ u: (latest + 3600) * 1000, d: hist }))
+fs.renameSync(path.join(here, 'hist-poe2.js.tmp'), path.join(here, 'hist-poe2.js'))
+
 const data = {
   generated: Date.now(), league, updated: (latest + 3600) * 1000,
   rateExalted: rateOf(EXALT), rateChaos: RC, chAgo: px[CHAOS]?.ago, mkt,

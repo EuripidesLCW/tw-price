@@ -213,6 +213,18 @@ select.sort{height:40px; border-radius:10px; border:1px solid var(--line2); back
 .dspark svg{display:block; width:100%; height:56px; margin-top:4px; overflow:visible}
 .dspark path{fill:none; stroke:var(--accent); stroke-width:2; stroke-linejoin:round; stroke-linecap:round; vector-effect:non-scaling-stroke}
 .dspark .ax{display:flex; justify-content:space-between; color:var(--ink3); font-size:11px; margin-top:2px}
+/* 每小時互動走勢：淡線連起來＋每個有成交的小時一個點，底部成交量長條；游標處顯示直線和說明 */
+.hplot{position:relative; touch-action:pan-y; cursor:crosshair}
+.hchart svg{height:84px}
+.hchart path.hl{stroke-width:1.2; opacity:.35}
+.hchart path.hd{stroke-width:4.5}
+.hchart path.hb{fill:var(--ink3); stroke:none; opacity:.75}
+.hcur{position:absolute; top:0; bottom:0; width:1px; background:var(--ink2); opacity:0; pointer-events:none}
+.hpt{position:absolute; width:9px; height:9px; margin:-4.5px 0 0 -4.5px; border-radius:50%; background:var(--gold); box-shadow:0 0 0 3px color-mix(in srgb,var(--gold) 30%,transparent); opacity:0; pointer-events:none}
+.hplot.on .hpt{opacity:1}
+.htip{position:absolute; bottom:calc(100% + 6px); transform:translateX(-50%); white-space:nowrap; padding:5px 8px; border-radius:8px; background:var(--panel2); border:1px solid var(--line2); color:var(--ink2); font-size:11.5px; line-height:1.45; box-shadow:0 6px 18px rgba(0,0,0,.35); opacity:0; pointer-events:none; transition:opacity .12s}
+.htip b{color:var(--ink); font-weight:600}
+.hplot.on .hcur,.hplot.on .htip{opacity:1}
 .cp{font:inherit; font-size:11.5px; font-weight:600; color:var(--accent); background:color-mix(in srgb,var(--accent) 14%,transparent); border:1px solid transparent; border-radius:6px; padding:3px 8px; margin-left:6px; cursor:pointer; vertical-align:1px}
 .cp:hover{border-color:var(--accent)} .cp.ok{color:var(--down); background:color-mix(in srgb,var(--down) 14%,transparent)}
 /* 貼上跳到的那列閃一下 */
@@ -595,8 +607,48 @@ function pxBlock(q,k,it){
     <div><div class="k">成交</div><div class="v">${q.volH.toLocaleString()} 個${t}<br><span class="sub">24h ${(vh.vol||0).toLocaleString()}・近1h ${(vh.vol1||0).toLocaleString()}</span></div></div>
     <div><div class="k">在售</div><div class="v">${stock}</div></div>
     <div class="wide"><div class="k" title="近 24 小時的成交均價，和前一天、一週前同樣 24 小時相比">漲跌</div><div class="v">${q.d1==null&&q.d7==null?'<span class="d flat">成交太少，不計算</span>':`比前一天 ${chgTxt(q.d1)}　比一週前 ${chgTxt(q.d7)}`}</div></div>
-    ${dspark(q.sp,u1)}`;
+    ${hchart(it.id,k,u1,q.sp)}`;
 }
+// 明細走勢（參考 poe2scout 的物品歷史）：7 天每小時的成交均價＋成交量，滑鼠移上去／手機點一下看該小時
+// 資料在 hist-poe2.js，頁面開啟時先在背景載入；還沒載入或沒資料時先用 6 小時一點的小圖
+let histTried=0;
+function loadHist(){ if(histTried===T.generated) return; histTried=T.generated; // 每份資料只載一次
+  const sc=document.createElement('script'); sc.src='hist-poe2.js?g='+T.generated;
+  sc.onload=()=>{ sc.remove(); // 只重畫展開中的那一列（整個清單重畫會把使用者剛展開的物品敘述收起來）
+    const r=expanded&&document.querySelector(`.row[data-id="${CSS.escape(expanded)}"]`), it=r&&byId[expanded]; if(!it) return;
+    const op=r.querySelector('details.descbox')?.open; r.outerHTML=rowHtml(it);
+    if(op) document.querySelector(`.row[data-id="${CSS.escape(expanded)}"] details.descbox`)?.setAttribute('open',''); };
+  sc.onerror=()=>sc.remove(); document.head.append(sc); }
+const HN=()=>T.hist||168, hx=i=>((HN()-1-i)/(HN()-1)*100); // 第 i 小時前 → x（%），舊→新＝左→右
+// Y 軸範圍：超過中位數 3 倍或不到 1/3 的小時多半是掛錯單，壓在圖的上下緣，才不會把其他小時擠成一條線（說明框照列實際數字）
+function hscale(pts){ const ps=pts.map(p=>p[1]).sort((a,b)=>a-b), n=ps.length, med=n%2?ps[n>>1]:(ps[n/2-1]+ps[n/2])/2;
+  const ok=ps.filter(v=>v>=med/3&&v<=med*3), lo=ok[0], hi=ok[ok.length-1], cut=ok.length<n; // 範圍＝正常成交的實際最低～最高（中位數一定在裡面，ok 不會是空的）
+  return { lo, hi, cut, Y:v=>{ v=Math.min(Math.max(v,lo),hi); return hi===lo?20:36-(v-lo)/(hi-lo)*32; } }; }
+function hchart(id,k,u,sp){ loadHist(); const H=window.TW_HIST, pts=H?.d?.[id]?.[k];
+  if(!pts?.length) return dspark(sp,u);
+  const {lo,hi,cut,Y}=hscale(pts), vmax=Math.max(...pts.map(p=>p[2])), f=n=>n.toFixed(2);
+  const line=pts.map((p,j)=>`${j?'L':'M'}${f(hx(p[0]))} ${f(Y(p[1]))}`).join(''), dots=pts.map(p=>`M${f(hx(p[0]))} ${f(Y(p[1]))}l0 0`).join('');
+  const bars=pts.map(p=>{ const h=Math.max(1,p[2]/vmax*12); return `M${f(hx(p[0])-0.25)} 56h0.5v-${h.toFixed(2)}h-0.5z`; }).join('');
+  const md=t=>{const x=new Date(t); return `${x.getMonth()+1}/${x.getDate()}`;};
+  return `<div class="wide dspark hchart" data-id="${escH(id)}" data-k="${k}"><div class="k">7 天走勢（每小時）　${lo===hi?fmt(lo):`${fmt(lo)}～${fmt(hi)}`} ${u}<span class="sub">　${pts.length} 個小時有成交${cut?'・含異常成交（壓在圖的邊緣）':''}</span></div>
+    <div class="hplot"><svg viewBox="0 0 100 56" preserveAspectRatio="none" aria-hidden="true"><path class="hl" d="${line}"/><path class="hd" d="${dots}"/><path class="hb" d="${bars}"/></svg>
+      <i class="hcur"></i><i class="hpt"></i><div class="htip"></div></div>
+    <div class="ax"><span>${md(H.u-HN()*3.6e6)}</span><span>價格（線）・成交量（長條）</span><span>${md(H.u)}</span></div></div>`; }
+// 走勢圖互動：找最靠近游標的有成交小時。滑鼠：移出就收；觸控：點一下顯示，點圖以外的地方才收
+{ const off=()=>document.querySelectorAll('.hplot.on').forEach(x=>x.classList.remove('on'));
+  const show=e=>{ const pl=e.target.closest?.('.hplot'), c=pl?.closest('.hchart'); if(!c) return; const H=window.TW_HIST, pts=H?.d?.[c.dataset.id]?.[c.dataset.k]; if(!pts) return;
+    const r=pl.getBoundingClientRect(), x=(e.clientX-r.left)/r.width*100;
+    const p=pts.reduce((b,q)=>Math.abs(hx(q[0])-x)<Math.abs(hx(b[0])-x)?q:b), px=hx(p[0]);
+    const t0=H.u-(p[0]+1)*3.6e6, d=new Date(t0), u=UNITS[c.dataset.k][1];
+    const tip=pl.querySelector('.htip'); tip.innerHTML=`<b>${d.getMonth()+1}/${d.getDate()} ${hm(t0)}–${hm(t0+3.6e6)}</b><br>成交均價 ${fmt(p[1])} ${u}・成交 ${p[2].toLocaleString()} 個`;
+    const dot=pl.querySelector('.hpt'); dot.style.left=px+'%'; dot.style.top=hscale(pts).Y(p[1])/56*100+'%';
+    pl.querySelector('.hcur').style.left=px+'%';
+    const tw=tip.offsetWidth/2, W=r.width; tip.style.left=Math.min(Math.max(px/100*W,tw),Math.max(tw,W-tw))+'px'; // 說明框不超出圖的左右
+    if(!pl.classList.contains('on')){ off(); pl.classList.add('on'); } };
+  $("#list").addEventListener('pointermove',show); $("#list").addEventListener('pointerdown',show);
+  $("#list").addEventListener('pointerout',e=>{ if(e.pointerType!=='mouse') return; const c=e.target.closest?.('.hplot'); if(c&&!c.contains(e.relatedTarget)) c.classList.remove('on'); });
+  document.addEventListener('pointerdown',e=>{ if(!e.target.closest?.('.hplot')) off(); }); }
+loadHist();
 // 明細走勢圖（同 POE1）：7 天每 6 小時的成交均價（線往上＝變貴），沒成交的時段留空不連線
 function dspark(sp,u){ sp=sp||[]; const pts=sp.map((v,i)=>[i,v]).filter(p=>p[1]!=null); if(pts.length<2) return '';
   const vs=pts.map(p=>p[1]), lo=Math.min(...vs), hi=Math.max(...vs), n=sp.length-1;
