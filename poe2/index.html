@@ -290,11 +290,11 @@ footer b{color:var(--ink2)}
   .side{position:sticky; top:var(--hh,57px); z-index:30; padding:8px 0 6px; background:var(--bg)}
   .side::before{content:""; position:absolute; inset:0 -18px; z-index:-1; background:var(--bg); border-bottom:1px solid var(--line)}
   .league{padding:0 2px 6px; font-size:14px}
-  #league{white-space:nowrap}
+  #league{white-space:nowrap; min-width:0; overflow:hidden; text-overflow:ellipsis} /* 新賽季名稱太長時截斷，不撐出橫向捲動 */
   .fbtn{display:none; align-items:center; gap:5px; margin-left:8px; height:38px; max-width:150px; padding:0 13px; border-radius:999px; border:1px solid var(--accent2); background:var(--panel2); color:var(--accent); font:600 13px var(--sans); cursor:pointer}
   .fbtn i{font-style:normal; display:none; width:7px; height:7px; border-radius:50%; background:var(--gold)}
   .fbtn.dirty i{display:inline-block}
-  .fbtn{display:inline-flex}
+  .fbtn{display:inline-flex; flex:0 1 auto; min-width:64px} /* 擠不下時按鈕縮小，搜尋字太長就截斷，不撐出橫向捲動 */
   .app{padding-top:4px; gap:6px}
   .controls{margin-bottom:10px}
   body:not(.sheet) .controls>:not(.search):not(.stockbtn){display:none}
@@ -325,6 +325,8 @@ footer b{color:var(--ink2)}
   .sheethead button{margin-left:auto; height:40px; padding:0 20px; border-radius:8px; border:0; background:var(--accent); color:#fff; font:600 14px var(--sans); cursor:pointer}
   body.sheet .backdrop{display:block; position:fixed; inset:0; z-index:55; background:rgba(0,0,0,.45)}
 }
+/* 窄螢幕放不下聯盟＋匯率＋「分類・範圍・排序」時（JS 實際量，見 fitFbtn）：預設文字改成「篩選」 */
+.fbtn.short{padding:0 10px; flex-shrink:0; min-width:0} .fbtn.short #fbl{font-size:0} .fbtn.short #fbl::after{content:"篩選"; font-size:13px}
 @media(max-width:720px){
   .pastehint{display:none}
   .lrate{display:inline-flex}
@@ -378,7 +380,7 @@ footer b{color:var(--ink2)}
 <main class="wrap app">
   <!-- 左側分類側欄 -->
   <aside class="side">
-    <div class="league"><span class="dot"></span><span id="league">—</span><span class="lrate" id="lrate"></span><button class="fbtn" id="fbtn"><i></i><span id="fbl">分類・範圍・排序</span></button></div>
+    <div class="league"><span class="dot"></span><span id="league">—</span><span class="lrate" id="lrate"></span><button class="fbtn" id="fbtn"><i></i><span id="fbl" data-def>分類・範圍・排序</span></button></div>
     <div class="sidewrap"><button class="sarr l" aria-label="上一組分類" hidden><span>‹</span></button><div class="sidelist" id="side"></div><button class="sarr r" aria-label="更多分類" hidden><span>›</span></button></div>
   </aside>
 
@@ -786,8 +788,13 @@ document.documentElement.style.setProperty('--hh',$("header").offsetHeight+'px')
 /* 手機：「篩選・排序」鈕常駐；有非預設條件時亮金點 */
 /* 面板開啟時 .controls 變 fixed，留同高佔位避免清單跳動 */
 const closeSheet=()=>{ document.body.classList.remove('sheet'); $("#ctrlph").style.height=''; toList(); };
-function markDirty(){ const q=$("#q").value.trim(); $("#fbl").textContent=q?`⌕「${q}」`:'分類・範圍・排序';
-  $("#fbtn").classList.toggle('dirty', !!$("#q").value || scope!=='all' || $("#sort").value!=='game' || !$("#grp").checked); }
+function markDirty(){ const q=$("#q").value.trim(); $("#fbl").textContent=q?`⌕「${q}」`:'分類・範圍・排序'; $("#fbl").toggleAttribute('data-def',!q);
+  $("#fbtn").classList.toggle('dirty', !!$("#q").value || scope!=='all' || $("#sort").value!=='game' || !$("#grp").checked); fitFbtn(); }
+// 聯盟名稱、匯率長度會變（新賽季、匯率位數），用實際寬度判斷，不用固定斷點；搜尋字太長照常用「…」截斷
+// 量的時候用一般內距（13px），縮短後改 10px：邊界附近會提早幾 px 換成「篩選」，當作緩衝不來回跳
+function fitFbtn(){ const b=$("#fbtn"), f=$("#fbl"), def=f.hasAttribute('data-def'); b.classList.remove('short'); if(def&&f.scrollWidth>f.clientWidth+1) b.classList.add('short');
+  def? b.setAttribute('aria-label','分類・範圍・排序') : b.removeAttribute('aria-label'); } // 「篩選」是 CSS 產生的，報讀只念完整名稱
+{ const ro=new ResizeObserver(fitFbtn); ['.league','#league','#lrate'].forEach(sel=>ro.observe(document.querySelector(sel))); }
 $("#fbtn").addEventListener('click',()=>{ $("#ctrlph").style.height=$(".controls").offsetHeight+12+'px'; document.body.classList.add('sheet'); });
 $("#sheetok").addEventListener('click',closeSheet); $("#backdrop").addEventListener('click',closeSheet);
 $(".controls").addEventListener('input',markDirty); $(".controls").addEventListener('click',()=>setTimeout(markDirty));
