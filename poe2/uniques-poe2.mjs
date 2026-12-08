@@ -59,7 +59,7 @@ st.items ||= {}; st.log ||= []
 // 雲端快取不見（或第一次在 CI 跑）：從 repo 裡的備援 uniques-poe2.js 還原價格，不要輸出空清單
 if (!fs.existsSync(STATE) && fs.existsSync(OUT)) try {
   const U = Function('const window={};' + fs.readFileSync(OUT, 'utf8') + ';return window.TW_UNIQ')()
-  st.league = U.league; for (const { n, s, ...x } of U.items || []) st.items[n] = x // s（部位）是輸出時算的，不存進 state
+  st.league = U.league; for (const { n, s, ds, ps, ...x } of U.items || []) { if (ds === 'pdb') delete x.d; st.items[n] = x } // 部位、編年史說明是輸出時加的，不存進 state
 } catch {}
 st.log = st.log.filter(t => now - t < 6 * H)
 
@@ -87,6 +87,37 @@ st.lastNote = skip || (budget <= 0 ? `本小時已查 ${hourUsed} 次，額度�
 // 每個請求最多等 20 秒（卡住時不要拖到 CI 逾時、整輪資料沒存）
 const req = (u, o = {}) => fetch(u, { ...o, headers: { ...UA, ...o.headers }, signal: AbortSignal.timeout(20e3) })
 async function get(u) { const r = await req(u); if (!r.ok) throw new Error(`${u} → ${r.status}`); return r.json() }
+
+// 物品說明與部位：流亡2編年史的傳奇總表（一頁列出全部傳奇的部位、需求、詞綴範圍；CC BY-NC-SA 3.0，頁面標示來源）。
+// 不佔交易站查詢額度，沒掛單的物品也有說明。一天抓一次，抓不到就沿用上一份、1 小時後再試；避開 :20–:40 那一輪（不拖慢官方新資料的更新）。
+// 編年史沒收錄的（名稱不同、新物品）才用交易站掛單的詞綴
+const PDB = path.join(here, 'cache', 'uniques-pdb.json')
+let pdb = {}; try { pdb = JSON.parse(fs.readFileSync(PDB, 'utf8')) } catch {}
+const savePdb = () => { fs.mkdirSync(path.dirname(PDB), { recursive: true }); fs.writeFileSync(PDB, JSON.stringify(pdb)) }
+const pm = new Date(now).getUTCMinutes()
+if (!(now - (pdb.t || 0) < 24 * H) && (force || pm < 20 || pm >= 40)) try {
+  const r = await req('https://poe2db.tw/tw/Unique_item')
+  if (!r.ok) throw new Error('編年史回 ' + r.status)
+  const parts = (await r.text()).split(/href="\/tw\/([^"]*)"><span class="uniqueName">/), items = {}
+  const ent = h => h.replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#0?39;/g, "'")
+  const txt = h => ent(h.replace(/<[^>]+>/g, '')).replace(/—/g, '–').replace(/\s+/g, ' ').trim()
+  for (let i = 1; i < parts.length; i += 2) {
+    const ch = parts[i + 1], n = txt(ch.slice(0, ch.indexOf('</span>'))), d = []
+    const rq = ch.match(/<div class="requirements">([\s\S]*?)<\/div>/)?.[1]; if (rq) d.push(['r', txt(rq)])
+    let sep = true // 隱含詞綴和一般詞綴之間有 separator
+    for (const [, k, v] of ch.matchAll(/<div class="(implicitMod|explicitMod|separator)">([\s\S]*?)<\/div>/g)) {
+      if (k === 'separator') { sep = true; continue }
+      if (sep) { d.push(['-', null]); sep = false }
+      d.push(['m', txt(v)])
+    }
+    while (d[0]?.[0] === '-') d.shift()
+    let ps = ent(parts[i]); try { ps = decodeURIComponent(ps) } catch {} // 頁面用 encodeURIComponent 組網址，這裡存原字
+    if (n && !items[n]) items[n] = { ps, cls: txt(ch.match(/<\/a><\/div><div>([^<]*)<\/div>/)?.[1] || ''), d }
+  }
+  if (Object.keys(items).length < 100) throw new Error(`編年史傳奇總表只解析到 ${Object.keys(items).length} 件，格式可能改了`)
+  pdb = { t: now, items }; savePdb()
+  console.log(`編年史傳奇總表：${Object.keys(items).length} 件`)
+} catch (e) { console.log('編年史傳奇總表沒更新：' + e.message); pdb.t = now - 23 * H; savePdb() }
 // 官方使用量：每條規則「次數:秒數:懲罰中剩幾秒」對照上限。
 // 'block'＝429 或正在懲罰（記住解封時間，解封前完全不查）；'near'＝任一條 ≥70%（結束這一輪）
 function check(r) {
@@ -118,8 +149,9 @@ if (budget > 0) {
     const pct = new Map(ranked.map(([n], i) => [n, i / ranked.length]))
     const every = (n, x) => { const q = pct.get(n), base = q == null ? 24 * H : q < 0.1 ? 3 * H : q < 0.4 ? 12 * H : 24 * H
       return x.pp && x.p && Math.abs(x.p / x.pp - 1) >= 0.3 ? base / 2 : base }
-    // 有掛單但還沒存詞綴的（加詞綴說明之前查的）：當成已逾期 1.5 倍補查，不壓過更逾期的熱門物品
-    const due = [...all.keys()].map(n => { const x = st.items[n]; return [n, !x ? Infinity : x.c > 0 && !x.d ? Math.max(1.5, (now - x.t) / every(n, x)) : (now - x.t) / every(n, x)] })
+    // 有掛單、編年史沒說明、也還沒存交易站詞綴的：當成逾期 1.5 倍補查（不壓過更逾期的熱門物品）
+    const due = [...all.keys()].map(n => { const x = st.items[n]; if (!x) return [n, Infinity]; const o = (now - x.t) / every(n, x)
+      return [n, x.c > 0 && !x.d && !pdb.items?.[n]?.d?.length ? Math.max(1.5, o) : o] })
       .filter(([, o]) => o >= 1).sort((a, b) => b[1] - a[1]).slice(0, budget).map(([n]) => n)
 
     for (const name of due) {
@@ -145,7 +177,7 @@ if (budget > 0) {
         if (!fj?.result) { st.lastNote = `取得掛單回 ${f.status}，結束這一輪`; break }
         img = fj.result.find(x => x?.item?.icon)?.item.icon || img
         const its = fj.result.map(x => x?.item).filter(i => i?.explicitMods)
-        d = descOf(its.find(i => !i.corrupted) || its[0]) || d || [] // 查過但沒詞綴也記下（空陣列），不再排優先補查
+        d = descOf(its.find(i => !i.corrupted) || its[0]) || d || [] // 查過但沒詞綴也記下（空陣列），不再補查
         ls = fj.result.map(x => x?.listing?.price).filter(p => p && curDiv[p.currency] != null).map(p => p.amount * curDiv[p.currency]).sort((a, b) => a - b)
       }
       const k = ls.slice(Math.floor(ls.length / 5)), m = k.length >> 1
@@ -161,14 +193,17 @@ if (budget > 0) {
 
 fs.mkdirSync(path.dirname(STATE), { recursive: true })
 fs.writeFileSync(STATE + '.tmp', JSON.stringify(st)); fs.renameSync(STATE + '.tmp', STATE)
-// 部位：圖示路徑 → 同基底其他物品的部位 → 基底名稱結尾；都沒有就用交易站大類（飾品、護甲…）
+const PCLS = { 頭部: '頭盔', 長矛: '長鋒' } // 編年史的部位名稱 → 交易站官方分類名稱（其他兩邊相同）
+// 部位：編年史 → 圖示路徑 → 同基底其他物品的部位 → 基底名稱結尾；都沒有就用交易站大類（飾品、護甲…）
 const baseSlot = new Map(Object.values(st.items).map(x => [x.base, slotOf(x.img || '')]).filter(([, v]) => v))
 // 結尾規則由已知部位的基底歸納（沒掛單就沒圖示時才用到；對不到的留在大類）
 const SFX = [[/(戒指|之戒)$/, '戒指'], [/腰帶$/, '腰帶'], [/(項鍊|護身符)$/, '項鍊'], [/(護手|手套)$/, '手套'], [/(靴|鞋|腿甲)$/, '鞋子'], [/(法衣|外套|裝束|鎧甲|胸甲)$/, '胸甲'],
   [/(盔|頭環|便帽|面具|之面|頭冠)$/, '頭盔'], [/法器$/, '法器'], [/箭袋$/, '箭袋'], [/輕盾$/, '輕盾'], [/盾$/, '盾']]
 const sfx = b => SFX.find(([re]) => re.test(b))?.[1]
 const list = Object.entries(st.items).filter(([, x]) => x.c != null || x.p != null) // 只有錯誤、從沒查到的不列
-  .map(([n, x]) => ({ n, ...x, s: slotOf(x.img || '') || baseSlot.get(x.base) || sfx(x.base || '') || x.cat }))
+  .map(([n, x]) => { const q = pdb.items?.[n]
+    return { n, ...x, s: (q?.cls && (PCLS[q.cls] || q.cls)) || slotOf(x.img || '') || baseSlot.get(x.base) || sfx(x.base || '') || x.cat,
+      ...(q?.d?.length ? { d: q.d, ds: 'pdb', ps: q.ps } : x.d?.length ? { ds: 'trade' } : {}) } })
 fs.writeFileSync(OUT + '.tmp', 'window.TW_UNIQ = ' + JSON.stringify({ league: st.league || null, lastRun: st.lastRun || null, note: st.lastNote || '', total: list.length, items: list }))
 fs.renameSync(OUT + '.tmp', OUT)
 console.log(`傳奇物品：本輪查 ${budget > 0 ? st.lastCount : 0} 次，已有 ${list.length} 件價格。${st.lastNote || ''}`)

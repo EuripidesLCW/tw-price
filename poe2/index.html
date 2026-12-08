@@ -680,7 +680,8 @@ function dspark(sp,u){ sp=sp||[]; const pts=sp.map((v,i)=>[i,v]).filter(p=>p[1]!
     <div class="ax"><span>${md(T.updated-(T.hist||168)*3.6e6)}</span><span>${md(T.updated)}</span></div></div>`; }
 // ---- 物品敘述（流亡2編年史）：desc-poe2.js 另外載入一次（內容不會變，不跟著每 2 分鐘的價格更新重抓） ----
 const DESC=()=>window.TW_DESC||{};
-const uDesc=it=>it?.u?.d?.length?it.u.d:null; // 傳奇物品詞綴（交易站掛單，數值是詞綴範圍）
+const uDesc=it=>it?.u?.d?.length?it.u.d:null; // 傳奇物品說明：編年史傳奇總表（ds=pdb），編年史沒收錄的用交易站掛單的詞綴（括號是詞綴數值範圍）
+const uSrc=(it,link)=>it.u.ds==='pdb'?(link&&it.u.ps?`資料來源：<a href="${pdbUrl(it.u.ps)}" target="_blank" rel="noopener">流亡2編年史 ↗</a>（CC BY-NC-SA 3.0）`:'資料來源：流亡2編年史'):'資料來源：台服交易站掛單（括號是詞綴數值範圍）';
 const descHtml=d=>d.map(([t,x])=>t==='-'?'<hr>':`<div class="dl ${t}">${escH(x).replace(/\n/g,'<br>')}</div>`).join('');
 const pdbUrl=s=>'https://poe2db.tw/tw/'+encodeURIComponent(s);
 function descBox(it){ const x=DESC()[it.id]; if(!x) return '';
@@ -694,7 +695,7 @@ function descBox(it){ const x=DESC()[it.id]; if(!x) return '';
   const hideTip=()=>tip.classList.remove('show');
   $("#list").addEventListener('pointerover',e=>{ if(e.pointerType!=='mouse') return; const b=e.target.closest('.nm b'); if(!b) return;
     const it=byId[b.closest('.row')?.dataset.id], ud=uDesc(it), x=ud?{d:ud}:it&&DESC()[it.id]; if(!x){ hideTip(); return; }
-    tip.innerHTML=`<div class="tn">${escH(it.n)}</div>${ud?`<div class="dl p">${escH(it.bt)}</div><hr>`:''}${descHtml(x.d)}<div class="src">${ud?'資料來源：台服交易站掛單（括號是詞綴數值範圍）':'資料來源：流亡2編年史'}</div>`;
+    tip.innerHTML=`<div class="tn">${escH(it.n)}</div>${ud?`<div class="dl p">${escH(it.bt)}</div><hr>`:''}${descHtml(x.d)}<div class="src">${ud?uSrc(it):'資料來源：流亡2編年史'}</div>`;
     const r=b.getBoundingClientRect(), w=tip.offsetWidth, h=tip.offsetHeight;
     const left=Math.min(Math.max(8,r.left), innerWidth-w-8), top=r.bottom+8+h>innerHeight? Math.max(8,r.top-h-8) : r.bottom+8;
     tip.style.left=left+'px'; tip.style.top=top+'px'; tip.classList.add('show'); });
@@ -714,7 +715,7 @@ function uniqDetail(it){ const x=it.u, U=window.TW_UNIQ||{}, d=new Date(x.t);
     <div class="wide sub">聯盟：${escH(U.league||'—')}${U.league&&U.league!==T.league?`（交易站還沒開放「${escH(T.league)}」，暫用標準模式的價格）`:''}・各家掛單用的通貨依本頁匯率換算成神聖石</div>
     <div class="wide sec"></div>
     <div><div class="k">分類</div><div class="v">傳奇物品 · ${escH(it.group)}</div></div>
-    ${uDesc(it)?`<details class="wide descbox"><summary>物品詞綴</summary><div class="dbody">${descHtml(uDesc(it))}</div><div class="src">資料來源：台服交易站掛單（括號是詞綴數值範圍）</div></details>`:''}
+    ${uDesc(it)?`<details class="wide descbox"><summary>物品詞綴</summary><div class="dbody">${descHtml(uDesc(it))}</div><div class="src">${uSrc(it,1)}</div></details>`:''}
     <div class="wide"><div class="k">名稱</div><div class="v">${escH(it.n)}<button type="button" class="cp" data-copy="${escH(it.n)}">複製</button><br><span class="sub">基底</span> ${escH(it.bt)}<button type="button" class="cp" data-copy="${escH(it.bt)}">複製</button></div></div>
     <div class="wide foldrow"><button type="button" class="cp fold" data-fold>收起 ▲</button></div>
   </div>`; }
