@@ -222,6 +222,26 @@ const worth = it => w(it, 'vol'), worth1 = it => (it.div ? it.div * it.vol1 : 0)
 const hot = [...items].filter(i => !i.base && worth(i) > 0).sort((a, b) => worth(b) - worth(a)).slice(0, 30).map(i => i.id)
 const hot1 = [...items].filter(i => !i.base && worth1(i) > 0).sort((a, b) => worth1(b) - worth1(a)).slice(0, 30).map(i => i.id)
 
+// 市場總覽（參考 poe2scout 的 Hourly Volume）：每小時全部交易對的成交值，換成神聖石
+//   有神聖石的交易對取神聖石那邊的量；否則崇高石／混沌石那邊用匯率換算；物品↔物品沒有計價基準，不算
+const RC = rateOf(CHAOS)
+const valOf = m => { const v = m.volume_traded, p = m.market_pair
+  return p.includes(DIVINE) ? v[DIVINE] : p.includes(EXALT) ? v[EXALT] / RX : RC && p.includes(CHAOS) ? v[CHAOS] / RC : 0 }
+// 每小時 [成交值, 交易對數]；沒抓到的小時（markets 空）＝null，走勢圖跳過不當成 0
+const hv = all.map(d => { if (!d.markets.length) return null; let s = 0, n = 0
+  for (const m of d.markets) if (m.league === league && Object.values(m.volume_traded).every(x => x > 0)) { const x = valOf(m); if (x > 0) { s += x; n++ } } // 交易對數只算有計價的
+  return [s, n] })
+// [總和, 有資料的小時數]；漲跌和走勢用「每小時平均」比，少抓到幾個小時不會讓數字偏低
+const sumH = (from, to) => { let s = 0, k = 0; for (let i = from; i < to; i++) if (hv[i]) { s += hv[i][0]; k++ } return [s, k] }
+const [v24, k24] = sumH(0, 24), [v48, k48] = sumH(24, 48)
+const mkt = {
+  h1: +(hv[0]?.[0] || 0).toPrecision(4), n1: hv[0]?.[1] || 0, h24: Math.round(v24),
+  // 兩邊各要至少半天的資料才算漲跌
+  d1: k24 >= 12 && k48 >= 12 && v48 > 0 ? Math.round(((v24 / k24) / (v48 / k48) - 1) * 1000) / 10 : null,
+  // 走勢：每 6 小時的每小時平均成交值，舊→新（同物品的 sp）
+  sp: Array.from({ length: SPARK_POINTS }, (_, k) => { const [s, n] = sumH(HIST - 6 * (k + 1), HIST - 6 * k); return n ? Math.round(s / n) : null }),
+}
+
 // 分類清單：照官方 trade2 排序，只留有物品的；每類取「神聖石成交總值最高」的物品圖示當 icon
 const catOrder = {}; stat.result.forEach((g, i) => catOrder[g.id] = i)
 const cats = []
@@ -304,7 +324,7 @@ console.log(`物品敘述（流亡2編年史）：${Object.keys(descHit).length}
 
 const data = {
   generated: Date.now(), league, updated: (latest + 3600) * 1000,
-  rateExalted: rateOf(EXALT), rateChaos: rateOf(CHAOS),
+  rateExalted: rateOf(EXALT), rateChaos: RC, chAgo: px[CHAOS]?.ago, mkt,
   // 頁首匯率的區間：崇高石的神聖石成交區間取倒數 → 1 神聖 ＝ 低～高 崇高（資料時段的成交）
   exRange: px[EXALT]?.range && [1 / px[EXALT].range[1], 1 / px[EXALT].range[0]].map(r => +r.toPrecision(4)), exAgo: px[EXALT]?.ago,
   hours: HOURS, hist: HIST, spark: SPARK_POINTS,

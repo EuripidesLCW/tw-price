@@ -78,6 +78,14 @@ html[data-theme="light"] header{background:linear-gradient(180deg,rgba(238,243,2
 .stamp{display:flex; flex-wrap:wrap; align-items:center; gap:2px 12px; font-size:12.5px; color:var(--ink3); padding:2px 2px 6px}
 .stamp .dot{width:8px; height:8px; border-radius:50%; background:#3fb67a; flex:none; box-shadow:0 0 0 3px color-mix(in srgb,#3fb67a 25%,transparent)}
 .stamp b{color:var(--ink); font-weight:600; font-variant-numeric:tabular-nums}
+/* 市場總覽（參考 poe2scout）：全部交易對的成交值＋7 天走勢 */
+.mkt{display:flex; flex-wrap:wrap; align-items:center; gap:2px 12px; font-size:12.5px; color:var(--ink3); padding:0 2px 6px}
+.mkt:empty{display:none}
+.mkt b{color:var(--ink); font-weight:600; font-variant-numeric:tabular-nums}
+.mkt .u{font-size:11px}
+.mkt .spark{width:72px; height:20px; vertical-align:middle}
+#rateCh{margin-left:8px; color:var(--ink2)}
+#rateCh b.stale{color:var(--ink3)}
 .stamp.old .dot{background:var(--up); box-shadow:0 0 0 3px color-mix(in srgb,var(--up) 25%,transparent)}
 .stamp.old .warn{font-weight:600}
 .toast{position:fixed; left:50%; bottom:24px; z-index:90; transform:translate(-50%,8px); background:var(--accent); color:#06121a; padding:9px 16px; border-radius:10px; font-size:13.5px; font-weight:700; box-shadow:0 6px 24px rgba(0,0,0,.35); opacity:0; pointer-events:none; transition:.3s}
@@ -340,7 +348,7 @@ footer b{color:var(--ink2)}
       <a href="./" class="on">POE2</a>
     </nav>
     <div class="meta">
-      <span class="rate hidem">1 神聖 ≈ <b id="rateEx">—</b> 崇高 <small id="rateNote"></small></span>
+      <span class="rate hidem">1 神聖 ≈ <b id="rateEx">—</b> 崇高 <small id="rateNote"></small><span id="rateCh"></span></span>
       <button class="iconbtn" id="theme" title="深淺色">◐</button>
     </div>
   </div>
@@ -387,6 +395,7 @@ footer b{color:var(--ink2)}
 
 
     <div class="stamp" id="stamp"></div>
+    <div class="mkt" id="mkt"></div>
     <div class="legend">價格＝掛單賣參考價 · <span class="stale">灰色</span><span class="tag-age">幾小時前</span> 不是最新一小時的成交 · <span class="thinlg">淡色</span> 只有 1 小時有成交，僅供參考 · <span style="color:var(--up)">紅▲漲</span> <span style="color:var(--down)">綠▼跌</span></div>
     <div class="listhead">
       <span class="c-item">物品</span>
@@ -404,7 +413,7 @@ footer b{color:var(--ink2)}
     </section>
 
     <footer>
-      資料來源：POE2 台服遊戲內通貨交換官方每小時成交摘要（<b>webtw.poecdn.com</b>），每 20 分鐘自動更新。<b>神聖石本位</b>——價格是「掛單賣參考價」——最近 6 個有成交的小時裡，每小時賣家賣到的最高價取中位數（只用實際成交，不跨幣換算）；下排崇高石：崇高石市場有成交就是實際成交價，沒有就以匯率換算並標「≈」（1 神聖 ≈ <span id="rateEx2">—</span> 崇高）。24 小時內沒成交的物品列出 7 天內最近一次成交，標「幾小時前／幾天前」。<br>
+      資料來源：POE2 台服遊戲內通貨交換官方每小時成交摘要（<b>webtw.poecdn.com</b>），每 20 分鐘自動更新。<b>神聖石本位</b>——價格是「掛單賣參考價」——最近 6 個有成交的小時裡，每小時賣家賣到的最高價取中位數（只用實際成交，不跨幣換算）；下排崇高石：崇高石市場有成交就是實際成交價，沒有就以匯率換算並標「≈」（1 神聖 ≈ <span id="rateEx2">—</span> 崇高）。「市場成交」是全部交易對的成交值換算成神聖石（物品↔物品的交易對不算）；混沌石匯率取「混沌石↔神聖石」的最近一次成交，台服混沌市場很小，僅供參考。24 小時內沒成交的物品列出 7 天內最近一次成交，標「幾小時前／幾天前」。<br>
       分類依官方 trade2 交易站分組；小分類由物品類型細分。漲跌採台股慣例：<span style="color:var(--up)">紅▲漲</span>、<span style="color:var(--down)">綠▼跌</span>。
       <div class="note">物品名稱與圖示取自官方台服交易站，官方資料缺的少數物品用流亡2編年史的譯名。物品敘述取自 <a href="https://poe2db.tw/tw/" target="_blank" rel="noopener">流亡2編年史（poe2db.tw）</a>，內容採 <a href="https://creativecommons.org/licenses/by-nc-sa/3.0/" target="_blank" rel="noopener">CC BY-NC-SA 3.0</a> 授權。</div>
     </footer>
@@ -477,10 +486,18 @@ function priceHtml(it){
 const chgTxt=v=> v==null? '<span class="d flat" title="成交太少，不計算">—</span>' : Math.abs(v)<1? '<span class="d flat">持平</span>' : `<span class="d ${v>0?'up':'down'}">${v>0?'▲':'▼'}${Math.abs(v).toFixed(1)}%</span>`;
 function paintHead(){
 setTxt('league', T.league||'—'); setTxt('rateEx', RATE); setTxt('rateEx2', RATE);
-document.getElementById('lrate').innerHTML=`1${DIV} = <b>${RATE}</b>${EX}`;
+// 混沌石匯率（台服混沌市場很小，只當參考；成交超過 3 小時前變灰）
+const rc=T.rateChaos, chT=rc?`1 神聖石換混沌石：${span(T.chAgo||0)} 成交${T.chAgo?`（${agoTxt(T.chAgo)}）`:''}`:'', chB=rc?`<b class="${(T.chAgo||0)>=3?'stale':''}">${rc}</b>`:'';
+document.getElementById('lrate').innerHTML=`1${DIV} = <b>${RATE}</b>${EX}`; /* 手機聯盟列空間不夠，混沌石只放桌面頁首（加了會把篩選鈕擠出畫面）*/
+const rce=document.getElementById('rateCh'); rce.innerHTML=rc?`· ${chB} 混沌`:''; rce.title=chT;
+// 市場總覽：全部交易對的成交值（換成神聖石）
+const mk=T.mkt, me=document.getElementById('mkt');
+me.innerHTML=!mk?'':`<span title="最新一小時（${span(0)}）全部交易對的成交值，換算成神聖石；物品↔物品的交易對沒有計價基準，不算">市場成交 近 1 小時 ${mk.n1?`<b>${fmt(mk.h1)}</b>${DIV}（${mk.n1} 個交易對）`:'<b>沒有成交</b>'}</span>`
+  +`<span title="最近 24 小時全部交易對的成交值，和前 24 小時比較">24 小時 <b>${fmt(mk.h24)}</b>${DIV} ${chgTxt(mk.d1)}</span>`
+  +`<span title="7 天成交值走勢（每 6 小時一點，取每小時平均）">${spark(mk.sp,mk.d1)}</span>`;
 // 頁首匯率區間（同 POE1）
 if(T.exRange){ const [a,b]=T.exRange, rn=`${span(T.exAgo||0)} 成交${T.exAgo?`（${agoTxt(T.exAgo)}）`:''}，區間 ${a===b?fmt(a):fmt(a)+'～'+fmt(b)}`+(odd(RATE,T.exRange)?'，'+odd(RATE,T.exRange):'');
-  setTxt('rateNote', rn); document.querySelectorAll('.rate b,#lrate b').forEach(e=>e.classList.toggle('stale',(T.exAgo||0)>=3)); /* 匯率超過 3 小時沒更新：數字變灰 */ document.querySelectorAll('.rate,#lrate').forEach(e=>e.title='1 神聖石換崇高石：'+rn); }
+  setTxt('rateNote', rn); document.querySelectorAll('#rateEx,#lrate b').forEach(e=>e.classList.toggle('stale',(T.exAgo||0)>=3)); /* 匯率超過 3 小時沒更新：數字變灰 */ document.querySelectorAll('.rate,#lrate').forEach(e=>e.title='1 神聖石換崇高石：'+rn); }
 stamp();
 }
 // 資料時間（同 POE1）：T.updated 是該小時的結束時間；官方約整點 20 分發布上一個時段
