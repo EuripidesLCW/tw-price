@@ -8,6 +8,10 @@
 <link rel="apple-touch-icon" href="https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQ3VycmVuY3lNb2RWYWx1ZXMiLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/2986e220b3/CurrencyModValues.png">
 <meta name="theme-color" content="#0a0e13">
 <meta name="apple-mobile-web-app-title" content="台服通貨 POE2">
+<!-- 從「分享 → 加入主畫面」開啟時用全螢幕（不顯示 Safari 網址列）；iOS 在加入時讀取，舊的捷徑要刪掉重加 -->
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
 <meta name="description" content="Path of Exile 2 台服遊戲內通貨交換的實際成交價（神聖石本位），每 20 分鐘自動更新">
 <meta property="og:title" content="台服通貨價格 · POE2">
 <meta property="og:description" content="POE2 台服通貨交換實際成交價（神聖石／崇高石），依官方分類排列，每 20 分鐘自動更新">
@@ -50,9 +54,9 @@ a{color:inherit; text-decoration:none}
 
 /* ---------- 頂列 ---------- */
 header{position:sticky; top:0; z-index:40;
-  background:linear-gradient(180deg, rgba(10,14,19,.97), rgba(10,14,19,.80));
-  backdrop-filter:blur(9px); border-bottom:1px solid var(--line)}
-html[data-theme="light"] header{background:linear-gradient(180deg,rgba(238,243,248,.97),rgba(238,243,248,.82))}
+  background:linear-gradient(180deg, rgba(10,14,19,.98), rgba(10,14,19,.94));
+  -webkit-backdrop-filter:blur(9px); backdrop-filter:blur(9px); /* iOS 17 以前只認 -webkit- 前綴；沒有模糊時底下捲過的字會透出來 */ border-bottom:1px solid var(--line)}
+html[data-theme="light"] header{background:linear-gradient(180deg,rgba(238,243,248,.98),rgba(238,243,248,.94))}
 .topbar{display:flex; align-items:center; gap:14px; height:60px}
 .brand{display:flex; align-items:center; gap:11px; font-family:var(--serif); font-size:20px}
 .brand .mark{width:28px; height:28px; filter:drop-shadow(0 0 7px var(--glow))}
@@ -225,7 +229,7 @@ select.sort{height:40px; border-radius:10px; border:1px solid var(--line2); back
 .htip{position:absolute; bottom:calc(100% + 6px); transform:translateX(-50%); white-space:nowrap; padding:5px 8px; border-radius:8px; background:var(--panel2); border:1px solid var(--line2); color:var(--ink2); font-size:11.5px; line-height:1.45; box-shadow:0 6px 18px rgba(0,0,0,.35); opacity:0; pointer-events:none; transition:opacity .12s}
 .htip b{color:var(--ink); font-weight:600}
 .hplot.on .hcur,.hplot.on .htip{opacity:1}
-.cp{font:inherit; font-size:11.5px; font-weight:600; color:var(--accent); background:color-mix(in srgb,var(--accent) 14%,transparent); border:1px solid transparent; border-radius:6px; padding:3px 8px; margin-left:6px; cursor:pointer; vertical-align:1px}
+.cp{font:inherit; font-size:11.5px; font-weight:600; color:var(--accent); background:color-mix(in srgb,var(--accent) 14%,transparent); border:1px solid transparent; border-radius:6px; padding:3px 8px; margin:3px 0 3px 6px; cursor:pointer; vertical-align:1px}
 .cp:hover{border-color:var(--accent)} .cp.ok{color:var(--down); background:color-mix(in srgb,var(--down) 14%,transparent)}
 /* 貼上跳到的那列閃一下 */
 @keyframes clipflash{from{box-shadow:0 0 0 2px var(--accent)} to{box-shadow:0 0 0 2px transparent}}
@@ -344,6 +348,7 @@ footer b{color:var(--ink2)}
   .iconbtn{width:40px; height:40px}
   .seg button{min-height:38px; padding:0 14px}
   .chg{font-size:13px}
+  .chg.uq>div{flex-direction:column; align-items:flex-end; gap:0; line-height:1.35}
 }
 </style>
 </head>
@@ -444,9 +449,11 @@ function setData(d){ T=d||{items:[],cats:[],hot:[],hot1:[],league:'',updated:0,r
   DIV=curImg('Metadata/Items/Currency/CurrencyModValues','神聖石','神'); EX=curImg('Metadata/Items/Currency/CurrencyAddModToRare','崇高石','崇'); }
 // 傳奇物品（uniques-poe2.js，查台服交易站的在線掛單）併進清單當一個分類，沿用搜尋／排序／貼上查價
 // 基底名稱放 bt 不放 en：貼上查價會比對 en，放 en 會讓同基底的稀有裝被認成這件傳奇
-const UCATS=['飾品','護甲','武器','藥劑','珠寶','地圖','聖域','胎贈'];
+// 分組用部位（uniques-poe2.mjs 的 s，交易站官方分類名稱）；對不到部位的落在交易站大類，排在後面
+const USLOT=['頭盔','胸甲','手套','鞋子','盾','輕盾','法器','箭袋','項鍊','戒指','腰帶','爪','匕首','單手劍','單手斧','單手錘','長鋒','鏈錘','雙手劍','雙手斧','雙手錘','細杖','魔符','弓','十字弓','法杖','權杖','長杖','珠寶','護符','飾品','護甲','武器','藥劑','地圖','聖域','胎贈'];
+const uOrd=g=>{ const i=USLOT.indexOf(g); return i<0?USLOT.length:i; };
 function mergeUniq(){ const U=window.TW_UNIQ; T.cats=(T.cats||[]).filter(c=>c.k!=='Uniques'); if(!U?.items?.length) return;
-  U.items.forEach((x,i)=>DATA.push({id:'u:'+x.n, n:x.n, bt:x.base, u:x, cat:'傳奇物品', catId:'Uniques', group:x.cat, ord:9e5+(UCATS.indexOf(x.cat)+1)*1e3+i, img:x.img, div:x.p, sell:x.p}));
+  U.items.forEach((x,i)=>DATA.push({id:'u:'+x.n, n:x.n, bt:x.base, u:x, cat:'傳奇物品', catId:'Uniques', group:x.s||x.cat, ord:9e5+uOrd(x.s||x.cat)*1e3+i, img:x.img, div:x.p, sell:x.p}));
   T.cats.push({k:'Uniques', name:'傳奇物品', icon:U.items.find(x=>x.img)?.img}); }
 setData(window.TW_DATA);
 // 分類代表色（冷調為主，區隔用）
@@ -673,6 +680,7 @@ function dspark(sp,u){ sp=sp||[]; const pts=sp.map((v,i)=>[i,v]).filter(p=>p[1]!
     <div class="ax"><span>${md(T.updated-(T.hist||168)*3.6e6)}</span><span>${md(T.updated)}</span></div></div>`; }
 // ---- 物品敘述（流亡2編年史）：desc-poe2.js 另外載入一次（內容不會變，不跟著每 2 分鐘的價格更新重抓） ----
 const DESC=()=>window.TW_DESC||{};
+const uDesc=it=>it?.u?.d?.length?it.u.d:null; // 傳奇物品詞綴（交易站掛單，數值是詞綴範圍）
 const descHtml=d=>d.map(([t,x])=>t==='-'?'<hr>':`<div class="dl ${t}">${escH(x).replace(/\n/g,'<br>')}</div>`).join('');
 const pdbUrl=s=>'https://poe2db.tw/tw/'+encodeURIComponent(s);
 function descBox(it){ const x=DESC()[it.id]; if(!x) return '';
@@ -685,8 +693,8 @@ function descBox(it){ const x=DESC()[it.id]; if(!x) return '';
   const tip=$("#tip");
   const hideTip=()=>tip.classList.remove('show');
   $("#list").addEventListener('pointerover',e=>{ if(e.pointerType!=='mouse') return; const b=e.target.closest('.nm b'); if(!b) return;
-    const it=byId[b.closest('.row')?.dataset.id], x=it&&DESC()[it.id]; if(!x){ hideTip(); return; }
-    tip.innerHTML=`<div class="tn">${escH(it.n)}</div>${descHtml(x.d)}<div class="src">資料來源：流亡2編年史</div>`;
+    const it=byId[b.closest('.row')?.dataset.id], ud=uDesc(it), x=ud?{d:ud}:it&&DESC()[it.id]; if(!x){ hideTip(); return; }
+    tip.innerHTML=`<div class="tn">${escH(it.n)}</div>${ud?`<div class="dl p">${escH(it.bt)}</div><hr>`:''}${descHtml(x.d)}<div class="src">${ud?'資料來源：台服交易站掛單（括號是詞綴數值範圍）':'資料來源：流亡2編年史'}</div>`;
     const r=b.getBoundingClientRect(), w=tip.offsetWidth, h=tip.offsetHeight;
     const left=Math.min(Math.max(8,r.left), innerWidth-w-8), top=r.bottom+8+h>innerHeight? Math.max(8,r.top-h-8) : r.bottom+8;
     tip.style.left=left+'px'; tip.style.top=top+'px'; tip.classList.add('show'); });
@@ -694,7 +702,7 @@ function descBox(it){ const x=DESC()[it.id]; if(!x) return '';
   addEventListener('scroll',hideTip,{passive:true});
 }
 // 傳奇物品明細：交易站在線掛單的參考價、區間、掛單數、查詢時間
-const ckAgo=t=>{ const h=Math.floor((Date.now()-t)/3.6e6); return h<1?'不到 1 小時前':agoTxt(h); };
+const ckAgo=(t,short)=>{ const h=Math.floor((Date.now()-t)/3.6e6); return h<1?(short?'1 小時內':'不到 1 小時前'):agoTxt(h); };
 function uniqDetail(it){ const x=it.u, U=window.TW_UNIQ||{}, d=new Date(x.t);
   return `<div class="detail">
     <div class="wide sec"><b>交易站在線掛單</b>${x.k===1?'<span class="thinTag" title="只有 1 筆在線掛單，可能不準">只有 1 筆，僅供參考</span>':''}</div>
@@ -706,16 +714,17 @@ function uniqDetail(it){ const x=it.u, U=window.TW_UNIQ||{}, d=new Date(x.t);
     <div class="wide sub">聯盟：${escH(U.league||'—')}${U.league&&U.league!==T.league?`（交易站還沒開放「${escH(T.league)}」，暫用標準模式的價格）`:''}・各家掛單用的通貨依本頁匯率換算成神聖石</div>
     <div class="wide sec"></div>
     <div><div class="k">分類</div><div class="v">傳奇物品 · ${escH(it.group)}</div></div>
+    ${uDesc(it)?`<details class="wide descbox"><summary>物品詞綴</summary><div class="dbody">${descHtml(uDesc(it))}</div><div class="src">資料來源：台服交易站掛單（括號是詞綴數值範圍）</div></details>`:''}
     <div class="wide"><div class="k">名稱</div><div class="v">${escH(it.n)}<button type="button" class="cp" data-copy="${escH(it.n)}">複製</button><br><span class="sub">基底</span> ${escH(it.bt)}<button type="button" class="cp" data-copy="${escH(it.bt)}">複製</button></div></div>
     <div class="wide foldrow"><button type="button" class="cp fold" data-fold>收起 ▲</button></div>
   </div>`; }
 function rowHtml(it){
   if(it.u) return `<div class="row" data-id="${escH(it.id)}">
-    <div class="item"><div class="icon" style="--c:${CATC.Uniques}">${iconHtml(it)}</div><div class="nm"><b title="${escH(it.n)}">${escH(it.n)}</b><span>${escH(it.bt)}</span></div></div>
+    <div class="item"><div class="icon" style="--c:${CATC.Uniques}">${iconHtml(it)}</div><div class="nm"><b${uDesc(it)?' class="hasdesc"':` title="${escH(it.n)}"`}>${escH(it.n)}</b><span>${escH(it.bt)}</span></div></div>
     <div class="vol">${(it.u.c||0).toLocaleString()}<small>在線掛單</small></div>
     <div class="sparkcell"></div>
     <div class="price">${priceHtml(it)}</div>
-    <div class="chg"><div><span class="d7lbl">查詢</span>${ckAgo(it.u.t)}</div></div>
+    <div class="chg uq"><div><span class="d7lbl">查詢</span>${ckAgo(it.u.t,1)}</div></div>
     ${expanded===it.id?uniqDetail(it):''}
   </div>`;
   const det = expanded===it.id? `<div class="detail">

@@ -25,6 +25,33 @@ const H = 3.6e6
 const args = process.argv.slice(2), force = args.includes('--force')
 const maxArg = Number.isFinite(+args[args.indexOf('--max') + 1]) && args.includes('--max') ? +args[args.indexOf('--max') + 1] : Infinity
 const sleep = ms => new Promise(r => setTimeout(r, ms))
+
+// 部位：圖示路徑（例 2DItems/Armours/Helmets/Uniques/…）對到交易站官方分類名稱（data/filters 的 category）
+const SLOT = { Rings: '戒指', Amulets: '項鍊', Belts: '腰帶', Helmets: '頭盔', BodyArmours: '胸甲', Gloves: '手套', Boots: '鞋子', Shields: '盾', Bucklers: '輕盾', Foci: '法器', Quivers: '箭袋',
+  Claws: '爪', Daggers: '匕首', OneHandSwords: '單手劍', OneHandAxes: '單手斧', OneHandMaces: '單手錘', Spears: '長鋒', Flails: '鏈錘', TwoHandSwords: '雙手劍', TwoHandAxes: '雙手斧', TwoHandMaces: '雙手錘',
+  Warstaves: '細杖', Quarterstaves: '細杖', Talismans: '魔符', Bows: '弓', Crossbows: '十字弓', Wands: '法杖', Sceptres: '權杖', Staves: '長杖', Jewels: '珠寶', Charms: '護符' }
+const slotOf = img => { try { return JSON.parse(Buffer.from(img.match(/image\/([^/]+)\//)[1], 'base64url')).at(-1).f.split('/').map(s => SLOT[s]).find(Boolean) } catch {} }
+// 詞綴說明：掛單物品的詞綴，數值換成官方擲骰範圍（magnitudes），格式同 desc-poe2.js（r 需求、m 詞綴、f 風味文字、- 分隔線）
+const tagTxt = s => s.replace(/\[(?:[^\]|]*\|)?([^\]]*)\]/g, '$1')
+function modLine(m) {
+  if (typeof m === 'string') return tagTxt(m)
+  const t = tagTxt(m.description || ''), mg = (m.mods || []).flatMap(x => x.magnitudes || []); let i = 0
+  if ((t.match(/\d+(?:\.\d+)?/g) || []).length !== mg.length) return t // 數字和範圍對不上：照掛單的數值顯示
+  let bad = false // 任一個數字不在對應範圍內＝順序對不上：整行照掛單的數值顯示，不要混搭出錯的範圍
+  const out = t.replace(/\d+(?:\.\d+)?/g, v => { const g = mg[i++], [lo, hi] = [Math.abs(+g.min), Math.abs(+g.max)].sort((a, b) => a - b)
+    if (!(+v >= lo && +v <= hi)) bad = true
+    return lo === hi ? v : `(${lo}–${hi})` })
+  return bad ? t : out
+}
+function descOf(it) {
+  if (!it) return null
+  const d = [], lv = it.requirements?.find(r => r.name === '等級')?.values?.[0]?.[0]
+  if (lv) d.push(['r', `需求: 等級 ${lv}`])
+  for (const g of [it.implicitMods, it.explicitMods]) if (g?.length) d.push(['-', null], ...g.map(m => ['m', modLine(m)]))
+  if (it.flavourText?.length) d.push(['-', null], ['f', it.flavourText.join('').replace(/\r/g, '\n')])
+  while (d[0]?.[0] === '-') d.shift()
+  return d.length ? d : null
+}
 const now = Date.now()
 
 const st = fs.existsSync(STATE) ? JSON.parse(fs.readFileSync(STATE, 'utf8')) : {}
@@ -32,7 +59,7 @@ st.items ||= {}; st.log ||= []
 // 雲端快取不見（或第一次在 CI 跑）：從 repo 裡的備援 uniques-poe2.js 還原價格，不要輸出空清單
 if (!fs.existsSync(STATE) && fs.existsSync(OUT)) try {
   const U = Function('const window={};' + fs.readFileSync(OUT, 'utf8') + ';return window.TW_UNIQ')()
-  st.league = U.league; for (const { n, ...x } of U.items || []) st.items[n] = x
+  st.league = U.league; for (const { n, s, ...x } of U.items || []) st.items[n] = x // s（部位）是輸出時算的，不存進 state
 } catch {}
 st.log = st.log.filter(t => now - t < 6 * H)
 
@@ -91,7 +118,8 @@ if (budget > 0) {
     const pct = new Map(ranked.map(([n], i) => [n, i / ranked.length]))
     const every = (n, x) => { const q = pct.get(n), base = q == null ? 24 * H : q < 0.1 ? 3 * H : q < 0.4 ? 12 * H : 24 * H
       return x.pp && x.p && Math.abs(x.p / x.pp - 1) >= 0.3 ? base / 2 : base }
-    const due = [...all.keys()].map(n => { const x = st.items[n]; return [n, x ? (now - x.t) / every(n, x) : Infinity] })
+    // 有掛單但還沒存詞綴的（加詞綴說明之前查的）：當成已逾期 1.5 倍補查，不壓過更逾期的熱門物品
+    const due = [...all.keys()].map(n => { const x = st.items[n]; return [n, !x ? Infinity : x.c > 0 && !x.d ? Math.max(1.5, (now - x.t) / every(n, x)) : (now - x.t) / every(n, x)] })
       .filter(([, o]) => o >= 1).sort((a, b) => b[1] - a[1]).slice(0, budget).map(([n]) => n)
 
     for (const name of due) {
@@ -106,8 +134,8 @@ if (budget > 0) {
       // 交易站錯誤頁（維護、5xx、被擋）：不動既有價格，結束這一輪
       if (!r.ok && !s?.error || !s) { st.lastNote = `搜尋回 ${r.status}，結束這一輪`; break }
       // 查詢本身被拒（例如名稱有問題）：記下時間照一般間隔再試，不要每輪都排第一個浪費額度
-      if (s.error) { st.items[name] = { ...old, ...all.get(name), t: Date.now(), err: s.error.message }; console.log(name, '搜尋錯誤', s.error.message); if (c1) break; continue }
-      const ids = (s.result || []).slice(0, 10); let ls = [], img = old?.img, c2 = ''
+      if (s.error) { st.items[name] = { ...old, ...all.get(name), t: Date.now(), err: s.error.message, d: old?.d || [] }; console.log(name, '搜尋錯誤', s.error.message); if (c1) break; continue }
+      const ids = (s.result || []).slice(0, 10); let ls = [], img = old?.img, d = old?.d, c2 = ''
       if (ids.length) {
         await sleep(1000)
         const f = await req(`${API}/fetch/${ids.join(',')}?query=${s.id}&realm=poe2`)
@@ -116,12 +144,14 @@ if (budget > 0) {
         const fj = f.ok ? await f.json().catch(() => null) : null
         if (!fj?.result) { st.lastNote = `取得掛單回 ${f.status}，結束這一輪`; break }
         img = fj.result.find(x => x?.item?.icon)?.item.icon || img
+        const its = fj.result.map(x => x?.item).filter(i => i?.explicitMods)
+        d = descOf(its.find(i => !i.corrupted) || its[0]) || d || [] // 查過但沒詞綴也記下（空陣列），不再排優先補查
         ls = fj.result.map(x => x?.listing?.price).filter(p => p && curDiv[p.currency] != null).map(p => p.amount * curDiv[p.currency]).sort((a, b) => a - b)
       }
       const k = ls.slice(Math.floor(ls.length / 5)), m = k.length >> 1
       const p = k.length ? (k.length % 2 ? k[m] : (k[m - 1] + k[m]) / 2) : null
       const r4 = v => +v.toPrecision(4), pp = old?.p // 前一次價格：算波動用
-      st.items[name] = { ...all.get(name), t: Date.now(), c: s.total || 0, img, ...(pp != null && { pp }), ...(p != null && { p: r4(p), lo: r4(k[0]), hi: r4(k.at(-1)), k: k.length }) }
+      st.items[name] = { ...all.get(name), t: Date.now(), c: s.total || 0, img, ...(d && { d }), ...(pp != null && { pp }), ...(p != null && { p: r4(p), lo: r4(k[0]), hi: r4(k.at(-1)), k: k.length }) }
       console.log(name, s.total || 0, '筆', p != null ? r4(p) + ' 神' : '—')
       if (c1 || c2) { st.lastNote = '官方使用量達 70%，提早結束這一輪'; break }
     }
@@ -131,7 +161,14 @@ if (budget > 0) {
 
 fs.mkdirSync(path.dirname(STATE), { recursive: true })
 fs.writeFileSync(STATE + '.tmp', JSON.stringify(st)); fs.renameSync(STATE + '.tmp', STATE)
-const list = Object.entries(st.items).filter(([, x]) => x.c != null || x.p != null).map(([n, x]) => ({ n, ...x })) // 只有錯誤、從沒查到的不列
+// 部位：圖示路徑 → 同基底其他物品的部位 → 基底名稱結尾；都沒有就用交易站大類（飾品、護甲…）
+const baseSlot = new Map(Object.values(st.items).map(x => [x.base, slotOf(x.img || '')]).filter(([, v]) => v))
+// 結尾規則由已知部位的基底歸納（沒掛單就沒圖示時才用到；對不到的留在大類）
+const SFX = [[/(戒指|之戒)$/, '戒指'], [/腰帶$/, '腰帶'], [/(項鍊|護身符)$/, '項鍊'], [/(護手|手套)$/, '手套'], [/(靴|鞋|腿甲)$/, '鞋子'], [/(法衣|外套|裝束|鎧甲|胸甲)$/, '胸甲'],
+  [/(盔|頭環|便帽|面具|之面|頭冠)$/, '頭盔'], [/法器$/, '法器'], [/箭袋$/, '箭袋'], [/輕盾$/, '輕盾'], [/盾$/, '盾']]
+const sfx = b => SFX.find(([re]) => re.test(b))?.[1]
+const list = Object.entries(st.items).filter(([, x]) => x.c != null || x.p != null) // 只有錯誤、從沒查到的不列
+  .map(([n, x]) => ({ n, ...x, s: slotOf(x.img || '') || baseSlot.get(x.base) || sfx(x.base || '') || x.cat }))
 fs.writeFileSync(OUT + '.tmp', 'window.TW_UNIQ = ' + JSON.stringify({ league: st.league || null, lastRun: st.lastRun || null, note: st.lastNote || '', total: list.length, items: list }))
 fs.renameSync(OUT + '.tmp', OUT)
 console.log(`傳奇物品：本輪查 ${budget > 0 ? st.lastCount : 0} 次，已有 ${list.length} 件價格。${st.lastNote || ''}`)
