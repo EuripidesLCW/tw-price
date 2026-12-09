@@ -268,6 +268,9 @@ footer b{color:var(--ink2)}
 
 /* ---------- RWD ---------- */
 @media(max-width:860px){
+  /* 手機頁首不用模糊（捲動時每一格畫面都要重算，iPhone 會掉幀），改成不透明底色，看起來幾乎一樣 */
+  header{-webkit-backdrop-filter:none; backdrop-filter:none; background:#0a0e13}
+  html[data-theme="light"] header{background:#eef3f8}
   .app{grid-template-columns:minmax(0,1fr); gap:12px}
   .side{position:static; max-height:none; overflow:visible}
   .league{padding:0 2px 10px}
@@ -465,7 +468,7 @@ const CATC={Currency:"#d8b45a",Fragments:"#6ea0cf",Verisium:"#9fb6c9",Runes:"#8d
 const setTxt=(id,v)=>{const e=document.getElementById(id); if(e)e.textContent=v;};
 
 const $=s=>document.querySelector(s);
-let curCat="all", curHot="1", sortKey="game", scope="all", grouped=true, expanded=null;
+let curCat="all", curHot="1", sortKey="game", scope="all", grouped=true, expanded=null, qTimer=0;
 
 const escH=t=>String(t??'').replace(/[&<>"]/g,c=>`&#${c.charCodeAt(0)};`); // 名稱來自外部資料，放進 HTML 前跳脫
 // ---- 數字格式 ----（不是有限數字時顯示 —，避免單筆壞資料讓整個清單畫不出來）
@@ -541,11 +544,14 @@ function stamp(){ const el=$("#stamp"); if(!T.updated){ el.textContent=''; retur
 // 自動更新（同 POE1）：每 2 分鐘、切回分頁時重新載入 data-poe2.js；內容有變就換上，有新的小時才跳提示，捲動位置不變
 // 傳奇物品（uniques-poe2.js）也一起重抓：通貨抓價失敗沿用備援時，傳奇價仍可能有更新（抓不到就沿用舊的）
 const loadJs=(src,cb)=>{ const s=document.createElement('script'); s.src=src+'?t='+Date.now(); s.onload=()=>{ s.remove(); cb(true); }; s.onerror=()=>{ s.remove(); cb(false); }; document.head.append(s); };
+// 用「畫面頂端是哪一列、離頂端多遠」捲回：資料更新時上面多了／少了物品，畫面也停在原本看的那個物品
+function topRow(){ const y0=$("header").getBoundingClientRect().bottom; const r=[...document.querySelectorAll('#list .row')].find(r=>r.getBoundingClientRect().bottom>y0); return r?{id:r.dataset.id, off:r.getBoundingClientRect().top, y:scrollY}:{y:scrollY}; }
+function backTo(t){ const r=t.id&&document.querySelector(`.row[data-id="${CSS.escape(t.id)}"]`); if(r) scrollBy(0,r.getBoundingClientRect().top-t.off); else scrollTo(0,t.y); }
 function poll(){ const u0=window.TW_UNIQ?.lastRun;
   loadJs('uniques-poe2.js',()=>loadJs('data-poe2.js',ok=>{ if(!ok) return; lastCheck=Date.now(); const N=window.TW_DATA;
-    if(N&&(N.generated!==T.generated||N.updated!==T.updated||window.TW_UNIQ?.lastRun!==u0)){ const newHour=N.updated!==T.updated, y=scrollY;
+    if(N&&(N.generated!==T.generated||N.updated!==T.updated||window.TW_UNIQ?.lastRun!==u0)){ const newHour=N.updated!==T.updated, top=topRow();
       setData(N); if(!T.cats.some(c=>c.k===curCat)&&!['all','hot'].includes(curCat)) curCat='all'; // 傳奇資料暫時清空（換聯盟）時不要卡在消失的分類
-      paintHead(); renderAll(); scrollTo(0,y);
+      paintHead(); renderAll(); flushList(); backTo(top); // 先畫完整份清單，再捲回原本看的那個物品
       if(newHour){ const t=$("#toast"); t.textContent=`已更新到 ${span(0)} 的資料`; t.classList.add('show'); setTimeout(()=>t.classList.remove('show'),4000); }
     } else stamp(); })); }
 setInterval(poll,120e3);
@@ -690,7 +696,9 @@ function descBox(it){ const x=DESC()[it.id]; if(!x) return '';
   return `<details class="wide descbox"><summary>物品敘述</summary><div class="dbody">${descHtml(x.d)}</div>
     <div class="src">資料來源：<a href="${pdbUrl(x.s)}" target="_blank" rel="noopener">流亡2編年史 ↗</a>（CC BY-NC-SA 3.0）</div></details>`; }
 (function(){ const sc=document.createElement('script'); sc.src='desc-poe2.js?d='+Math.floor(Date.now()/864e5); sc.async=true;
-  sc.onload=()=>{ if(DATA.length) renderList(); }; document.head.append(sc); })();
+  sc.onload=()=>{ document.querySelectorAll('#list .row').forEach(r=>{ if(!DESC()[r.dataset.id]) return; const b=r.querySelector('.nm b'); b.classList.add('hasdesc'); b.removeAttribute('title'); b.querySelector('.tag-age')?.removeAttribute('title'); });
+    // 只換展開中那列（補上「物品敘述」）；之後補畫的列由 rowHtml 自己加
+    if(expanded&&DESC()[expanded]&&!byId[expanded]?.u) swapRow(expanded); }; document.head.append(sc); })();
 // 滑鼠滑過物品名稱跳出敘述卡片；只認滑鼠（觸控點一下也會觸發 pointerover，手機改在明細裡展開），觸控筆電接滑鼠也能用
 {
   const tip=$("#tip");
@@ -750,7 +758,7 @@ function rowHtml(it){
     ${det}
   </div>`;
 }
-function renderList(){
+function renderList(){ clearTimeout(qTimer); // 貼上查價、換分類等直接重畫時，取消還在等的搜尋，免得稍後又重畫一次
   const r=filtered();
   const q=$("#q").value.trim(), esc=t=>t.replace(/[&<>"]/g,c=>`&#${c.charCodeAt(0)};`);
   const hotView=effCat()==='hot';
@@ -760,19 +768,26 @@ function renderList(){
   const U=window.TW_UNIQ, uq=!q&&curCat==='Uniques'&&U?`<div class="scopehint">傳奇物品：台服交易站<b>${escH(U.league)}</b>在線最便宜的掛單，每小時查 25 件，貴的、價格變動大的優先；目前 ${U.total} 件有資料${U.league!==T.league?`<br>交易站還沒開放「${escH(T.league)}」，暫用標準模式的價格，開放後自動切換`:''}</div>`:'';
   const hint=q?`<div class="scopehint">在<b>全部分類</b>找「${esc(q)}」：${r.length} 項</div>`
     : uq? uq : hotView?`<div class="hotbar"><div class="seg">${[['1','近 1 小時'],['24','近 24 小時']].map(([k,l])=>`<button class="${k===curHot?'on':''}" data-hot="${k}">${l}</button>`).join('')}</div><span class="cap">${tf(T.updated-(curHot==='1'?1:24)*3.6e6)}–${tf(T.updated)} 成交總值（神聖石）${hotIds().length>=30?'前 30 名':`排名，共 ${hotIds().length} 項有成交`}</span></div>`:'';
-  if(!r.length){ $("#list").innerHTML=hint+`<div class="empty">${q?`找不到「${esc(q)}」：7 天內沒有成交紀錄的物品不會列出`:'查無結果'}${scope!=='all'?'，可試試範圍「全部」':''}</div>`; return; }
+  if(!r.length){ putList(hint+`<div class="empty">${q?`找不到「${esc(q)}」：7 天內沒有成交紀錄的物品不會列出`:'查無結果'}${scope!=='all'?'，可試試範圍「全部」':''}</div>`, []); return; }
   if(grouped&&!hotView){ // 分組時在每個小分類裡套用排序（同 POE1）：r 已排好，分組保留組內順序
     const map=new Map();
     for(const it of r){ if(!map.has(it.group)) map.set(it.group,[]); map.get(it.group).push(it); }
     // 小分類依其最小 ord 排序（遊戲順序）
     const order=[...map.entries()].sort((a,b)=>Math.min(...a[1].map(i=>i.ord))-Math.min(...b[1].map(i=>i.ord)));
-    $("#list").innerHTML=hint+order.map(([g,items])=>
-      (order.length>1?`<div class="grp">${escH(g)}<span class="gn">${items.length}</span></div>`:'')+items.map(rowHtml).join('')
-    ).join('');
-  }else{
-    $("#list").innerHTML=hint+r.map(rowHtml).join('');
-  }
+    putList(hint, order.flatMap(([g,items])=>[...(order.length>1?[`<div class="grp">${escH(g)}<span class="gn">${items.length}</span></div>`]:[]), ...items]));
+  }else putList(hint, r);
 }
+// 分批畫清單：「全部」有 700 多列，一次畫完手機要卡 1 秒左右。先畫前 LIST_FIRST 段（馬上能看能點），
+// 其餘每次 LIST_CHUNK 段在背景補上；換分類／搜尋時舊的補畫自動作廢。要找某一列前先 flushList() 一次畫完
+const LIST_FIRST=60, LIST_CHUNK=25;
+let listJob=0, flushList=()=>{};
+function putList(hint, parts){ const job=++listJob, L=$("#list"), h=p=>typeof p==='string'?p:rowHtml(p); let i=LIST_FIRST;
+  L.innerHTML=hint+parts.slice(0,i).map(h).join('');
+  const add=n=>{ if(job!==listJob||i>=parts.length) return false; L.insertAdjacentHTML('beforeend',parts.slice(i,i+n).map(h).join('')); i+=n; return i<parts.length; };
+  flushList=()=>add(Infinity);
+  const step=()=>{ if(add(LIST_CHUNK)) setTimeout(step,16); }; setTimeout(step,16); }
+// 展開／收起只換那一列，不重畫整份清單
+function swapRow(id){ const r=id&&document.querySelector(`.row[data-id="${CSS.escape(id)}"]`), it=r&&byId[id]; if(it) r.outerHTML=rowHtml(it); }
 function renderAll(){ updateCounts(); renderSide(); renderList(); }
 
 // ---- 事件 ----
@@ -798,8 +813,9 @@ function fitFbtn(){ const b=$("#fbtn"), f=$("#fbl"), def=f.hasAttribute('data-de
 $("#fbtn").addEventListener('click',()=>{ $("#ctrlph").style.height=$(".controls").offsetHeight+12+'px'; document.body.classList.add('sheet'); });
 $("#sheetok").addEventListener('click',closeSheet); $("#backdrop").addEventListener('click',closeSheet);
 $(".controls").addEventListener('input',markDirty); $(".controls").addEventListener('click',()=>setTimeout(markDirty));
-$("#q").addEventListener('input',()=>{ $("#clr").style.display=$("#q").value?'block':'none'; updateCounts(); renderSide(); renderList(); save(); });
-$("#clr").addEventListener('click',()=>{ $("#q").value=''; $("#clr").style.display='none'; updateCounts(); renderSide(); renderList(); save(); });
+// 打字停 0.15 秒才搜尋：連續輸入（含注音選字）不會每個字都重畫清單
+$("#q").addEventListener('input',()=>{ $("#clr").style.display=$("#q").value?'block':'none'; clearTimeout(qTimer); qTimer=setTimeout(()=>{ updateCounts(); renderSide(); renderList(); save(); },150); });
+$("#clr").addEventListener('click',()=>{ clearTimeout(qTimer); $("#q").value=''; $("#clr").style.display='none'; updateCounts(); renderSide(); renderList(); save(); });
 $("#sort").addEventListener('change',e=>setSort(e.target.value));
 function setSort(k,keep=true){ sortKey=k; $("#sort").value=k;
   document.querySelectorAll('.listhead button').forEach(b=>{b.classList.toggle('on',k!=='game'); b.dataset.dir=k.endsWith('asc')?'↑':'↓';});
@@ -820,11 +836,11 @@ $("#list").addEventListener('click',e=>{const hb=e.target.closest('[data-hot]');
   if(hb){ curHot=hb.dataset.hot; try{localStorage.setItem('hotRange','h'+curHot)}catch{} updateCounts(); renderSide(); renderList(); save(); return; }
   const cb=e.target.closest('[data-copy]');
   if(cb){ copyText(cb.dataset.copy).then(()=>{ cb.textContent='已複製 ✓'; cb.classList.add('ok'); setTimeout(()=>{cb.textContent='複製'; cb.classList.remove('ok');},1500); }); return; }
-  if(e.target.closest('[data-fold]')){ const row=e.target.closest('.row'); expanded=null; renderList(); const el=document.querySelector(`.row[data-id="${CSS.escape(row.dataset.id)}"]`); if(el&&el.getBoundingClientRect().top<0) el.scrollIntoView({block:'center'}); return; }
+  if(e.target.closest('[data-fold]')){ const id=e.target.closest('.row').dataset.id; expanded=null; swapRow(id); const el=document.querySelector(`.row[data-id="${CSS.escape(id)}"]`); if(el&&el.getBoundingClientRect().top<0) el.scrollIntoView({block:'center'}); return; }
   if(e.target.closest('.detail')) return; // 在明細裡選字不收起
-  const row=e.target.closest('.row'); if(!row)return; expanded=expanded===row.dataset.id?null:row.dataset.id; renderList();});
+  const row=e.target.closest('.row'); if(!row)return; const prev=expanded; expanded=expanded===row.dataset.id?null:row.dataset.id; swapRow(prev); if(expanded) swapRow(expanded);});
 // 點清單以外的地方收起明細（同 POE1）
-document.addEventListener('click',e=>{ if(expanded&&!e.target.closest('.row')){ expanded=null; renderList(); } });
+document.addEventListener('click',e=>{ if(expanded&&!e.target.closest('.row')){ const id=expanded; expanded=null; swapRow(id); } });
 // 複製到剪貼簿；不支援時改用舊方法
 function copyText(t){ if(navigator.clipboard?.writeText) return navigator.clipboard.writeText(t).catch(legacy); return Promise.resolve(legacy());
   function legacy(){ const a=document.createElement('textarea'); a.value=t; a.style.cssText='position:fixed;opacity:0'; document.body.append(a); a.select(); document.execCommand('copy'); a.remove(); } }
@@ -845,7 +861,7 @@ const looksLikeItem=t=>/^\s*(稀有度|Rarity)\s*[:：]/m.test(String(t??''));
 function showItem(it){
   $("#clip").classList.remove('miss'); $("#clip").innerHTML=`<b>${escH(it.n)}</b>　${escH(it.en&&it.en!==it.n?it.en+' · ':'')}${hm(Date.now())} 貼上`;
   $("#q").value=it.n; $("#clr").style.display='block'; expanded=it.id; updateCounts(); setScope('all',false); markDirty(); save(); // 只放寬這次的畫面，不改記住的範圍（和 POE1 共用）
-  const el=document.querySelector(`.row[data-id="${CSS.escape(it.id)}"]`);
+  flushList(); const el=document.querySelector(`.row[data-id="${CSS.escape(it.id)}"]`);
   if(el){ el.classList.add('justcopied'); el.scrollIntoView({block:'center'}); setTimeout(()=>el.classList.remove('justcopied'),1400); }
 }
 // 查不到：收起上一個物品、清單改搜這個名稱（顯示查無結果），捲回頂端並跳提示，避免把上一個物品的價格看成這個的
