@@ -449,6 +449,8 @@ let T, DATA, RATE, byId, DIV, EX;
 // 通貨圖示（神聖石/崇高石），掃一眼就知道是哪種幣
 // 圖示＋單字＋顏色三重提示：兩種幣的小圖示長得很像，單靠圖示分不出來
 const curImg=(id,alt,u)=>{const i=byId[id]?.img; return (i?`<img class="cur" src="${i}" alt="" title="${alt}">`:'')+`<span class="u">${u}</span>`;};
+// 神聖石價換算崇高石；沒有神聖↔崇高成交（剛開服）就不換算，顯示「換崇 尚無成交」
+const exA=(v,u)=>T.rateExalted?`≈ ${fmt(v*RATE)}${u}`:`換${u} 尚無成交`;
 function setData(d){ T=d||{items:[],cats:[],hot:[],hot1:[],league:'',updated:0,rateExalted:100}; DATA=[...(T.items||[])]; RATE=T.rateExalted||100;
   mergeUniq(); byId=Object.fromEntries(DATA.map(d=>[d.id,d]));
   DIV=curImg('Metadata/Items/Currency/CurrencyModValues','神聖石','神'); EX=curImg('Metadata/Items/Currency/CurrencyAddModToRare','崇高石','崇'); }
@@ -503,15 +505,15 @@ const pTitle=it=> `掛單賣參考價（最近 ${it.sellN} 個有成交的小時
 // 價格欄固定兩行：上＝神聖石、下＝崇高石（不隨價格高低換位置，上下對齊好比較）
 function priceHtml(it){
   if(it.u){ const x=it.u; if(x.p==null) return `<div class="p1 na">—${DIV}</div><div class="p2">${x.c?'掛單沒有可換算的標價':'沒有在線掛單'}</div>`;
-    return `<div class="p1" title="在線最便宜的 ${x.k} 筆掛單（去掉最低的釣魚價）取中位數">${fmt(x.p)}${DIV}</div><div class="p2" title="神聖石價 × 匯率換算">≈ ${fmt(x.p*RATE)}${EX}</div>`; }
-  if(it.base) return `<div class="p1">1.00${DIV}</div><div class="p2">${T.rateExalted?`= ${RATE}${EX}（基準）`:`（基準）換${EX}尚無成交`}</div>`;
-  if(it.id===EXID) return `<div class="p1">${fmt(1/RATE)}${DIV}</div><div class="p2">= 1.00${EX}</div>`;
+    return `<div class="p1" title="在線最便宜的 ${x.k} 筆掛單（去掉最低的釣魚價）取中位數">${fmt(x.p)}${DIV}</div><div class="p2" title="神聖石價 × 匯率換算">${exA(x.p,EX)}</div>`; }
+  if(it.base) return `<div class="p1">1.00${DIV}</div><div class="p2">${T.rateExalted?`= ${RATE}${EX}（基準）`:`（基準）換${EX} 尚無成交`}</div>`;
+  if(it.id===EXID) return `<div class="p1">${T.rateExalted?fmt(1/RATE):'尚無成交'}${DIV}</div><div class="p2">= 1.00${EX}</div>`;
   if(it.div==null){ const q=it.ex, st=q.ago?' stale':''; // 只有崇高石成交：上排神聖石留空，下排是崇高石實際成交價
     return `<div class="p1 na" title="7 天內沒有神聖石成交">—${DIV}</div><div class="p2 exonly${st}" title="崇高石掛單賣參考價（最近 ${q.sellN} 個有成交的小時）${q.ago?`（${span(q.ago)} 的成交，${agoTxt(q.ago)}）`:''}">${fmt(q.sell)}${EX}</div>`; }
   const v=P(it), st=it.ago?' stale':'', x=exReal(it);
-  if(!x) return `<div class="p1${st}" title="${pTitle(it)}">${fmt(v)}${DIV}</div><div class="p2" title="神聖石價 × 匯率換算">≈ ${fmt(v*RATE)}${EX}</div>`;
+  if(!x) return `<div class="p1${st}" title="${pTitle(it)}">${fmt(v)}${DIV}</div><div class="p2" title="神聖石價 × 匯率換算">${exA(v,EX)}</div>`;
   // 崇高石市場也有成交：下排放崇高石的實際成交價（不加 ≈），兩邊差 2 倍以上加註，避免只看神聖石價低估／高估
-  const r=x.sell/(v*RATE), gap=(r>=2||r<=0.5)&&Math.abs((it.ago||0)-(x.ago||0))<24; // 兩邊成交時間差一天以上就不比（可能只是價格變了）
+  const r=x.sell/(v*RATE), gap=!!T.rateExalted&&(r>=2||r<=0.5)&&Math.abs((it.ago||0)-(x.ago||0))<24; // 兩邊成交時間差一天以上就不比（可能只是價格變了）
   return `<div class="p1${st}" title="${pTitle(it)}">${fmt(v)}${DIV}</div><div class="p2 exreal${x.ago?' stale':''}${gap?' gap':''}" title="崇高石市場的實際成交（不是換算）${x.ago?`，${agoTxt(x.ago)}`:''}${gap?`；和神聖石價差 ${fmt(r>=1?r:1/r)} 倍，兩個市場價格不一致`:''}">${gap?'⚠ ':''}${fmt(x.sell)}${EX}</div>`;
 }
 // 漲跌：不到 1% 寫「持平」；成交太少（null）不計算（同 POE1）
@@ -520,7 +522,7 @@ function paintHead(){
 setTxt('league', T.league||'—');
 // 還沒有神聖↔崇高成交（例如剛開服）：不顯示預設的 100，免得被當成真實匯率；崇高價換算暫用 100，頁尾說明
 const noRate=!T.rateExalted; setTxt('rateL', noRate?'神聖石換崇高石 ':'1 神聖 ≈ '); setTxt('rateEx', noRate?'尚無成交':RATE); $("#rateU").hidden=noRate;
-setTxt('rateEx2', noRate?RATE+'（尚無成交，暫用預設值）':RATE);
+setTxt('rateEx2', noRate?'尚無成交':RATE);
 // 混沌石匯率（台服混沌市場很小，只當參考；成交超過 3 小時前變灰）
 const rc=T.rateChaos, chT=rc?`1 神聖石換混沌石：${span(T.chAgo||0)} 成交${T.chAgo?`（${agoTxt(T.chAgo)}）`:''}`:'', chB=rc?`<b class="${(T.chAgo||0)>=3?'stale':''}">${rc}</b>`:'';
 document.getElementById('lrate').innerHTML=noRate?`${DIV}↔${EX} <b>尚無成交</b>`:`1${DIV} = <b>${RATE}</b>${EX}`; /* 手機聯盟列空間不夠，混沌石只放桌面頁首（加了會把篩選鈕擠出畫面）*/
@@ -624,8 +626,8 @@ const UNITS={div:['神聖石','神',()=>DIV], ex:['崇高石','崇',()=>EX]};
 function pxBlock(q,k,it){
   const [name,u1,ic]=UNITS[k], u=ic();
   if(!q) return `<div class="wide none"><b>${name}價</b>：7 天內沒有成交</div>`;
-  const cheap=k==='div'&&q.price<0.1, one=v=>fmt(v)+u+(cheap?`<span class="sub">≈${fmt(v*RATE)}崇</span>`:'');
-  const rng=([a,b])=>a===b?one(a):`${fmt(a)}～${fmt(b)}${u}`+(cheap?`<span class="sub">≈${fmt(a*RATE)}～${fmt(b*RATE)}崇</span>`:''), num=([a,b])=>a===b?a.toLocaleString():`${a.toLocaleString()}～${b.toLocaleString()}`;
+  const cheap=k==='div'&&q.price<0.1, one=v=>fmt(v)+u+(cheap?`<span class="sub">${exA(v,'崇')}</span>`:'');
+  const rng=([a,b])=>a===b?one(a):`${fmt(a)}～${fmt(b)}${u}`+(cheap?`<span class="sub">${T.rateExalted?`≈${fmt(a*RATE)}～${fmt(b*RATE)}崇`:'換崇 尚無成交'}</span>`:''), num=([a,b])=>a===b?a.toLocaleString():`${a.toLocaleString()}～${b.toLocaleString()}`;
   const hrs=`最近 ${q.sellN} 個有成交的小時`, note=odd(q.price,q.range), t=`（<span class="nw">${span(q.ago||0)}</span>${q.ago?`，${agoTxt(q.ago)}`:''}）`;
   const stock=q.soldOut?`<span class="sub">最新一小時（<span class="nw">${span(0)}</span>）沒有掛單紀錄</span>`:`${num(q.stock)} 個（<span class="nw">${span(0)}</span>${q.stock[0]===q.stock[1]?'':' 期間最少～最多'}）`;
   const vh=k==='div'?it:q;
@@ -720,7 +722,7 @@ const ckAgo=(t,short)=>{ const h=Math.floor((Date.now()-t)/3.6e6); return h<1?(s
 function uniqDetail(it){ const x=it.u, U=window.TW_UNIQ||{}, d=new Date(x.t);
   return `<div class="detail">
     <div class="wide sec"><b>交易站在線掛單</b>${x.k===1?'<span class="thinTag" title="只有 1 筆在線掛單，可能不準">只有 1 筆，僅供參考</span>':''}</div>
-    <div><div class="k" title="在線最便宜的掛單（最多 10 筆），去掉最低的 1/5（常見的釣魚低價）後取中位數">參考價</div><div class="v">${x.p!=null?`${fmt(x.p)}${DIV}<span class="sub">≈${fmt(x.p*RATE)}崇</span>`:'—'}</div></div>
+    <div><div class="k" title="在線最便宜的掛單（最多 10 筆），去掉最低的 1/5（常見的釣魚低價）後取中位數">參考價</div><div class="v">${x.p!=null?`${fmt(x.p)}${DIV}<span class="sub">${exA(x.p,'崇')}</span>`:'—'}</div></div>
     <div><div class="k">取用的掛單區間</div><div class="v">${x.p!=null?(x.lo===x.hi?fmt(x.lo):`${fmt(x.lo)}～${fmt(x.hi)}`)+DIV+`<span class="sub">${x.k} 筆</span>`:'—'}</div></div>
     <div><div class="k">在線掛單</div><div class="v">${(x.c||0).toLocaleString()} 筆</div></div>
     <div><div class="k">查詢時間</div><div class="v"><span class="nw">${d.getMonth()+1}/${d.getDate()} ${hm(x.t)}</span><span class="sub">${ckAgo(x.t)}</span></div></div>
