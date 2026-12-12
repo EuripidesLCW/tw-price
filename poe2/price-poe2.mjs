@@ -20,6 +20,8 @@ const HIST = 168          // 漲跌、走勢用最近 7 天
 const SELL_HOURS = 6      // 賣價參考取最近幾個有成交的小時
 const SPARK_POINTS = 28   // 走勢圖點數（每 6 小時一點 × 7 天）
 
+// 官方分類名還沒翻譯（英文）時用編年史譯名；官方翻好就用官方的
+const CAT_ZH = { Forgemarks: '熔爐標記、鮮血標記' }
 const UA = { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120 Safari/537.36' }
 const getJson = async url => {
   const r = await fetch(url, { headers: UA, signal: AbortSignal.timeout(30000) }) // 對方卡住不回應時 30 秒放棄，不要卡住整個排程
@@ -79,7 +81,7 @@ const artOfImage = img => { try { return JSON.parse(b64(img.split('/gen/image/')
 // 兩種對照：①trade2 id（=英文名 slug，基礎/高階/完美各有各的 id，最精確）②art leaf（同圖多階會撞，只當備援）
 const leafInfo = new Map(), twById = new Map()
 stat.result.forEach((g, gi) => g.entries.forEach((e, ei) => {
-  const rec = { zh: e.text, icon: e.image ? 'https://web.poecdn.com' + e.image : null, cat: g.label || g.id, catId: g.id, ord: gi * 1000 + ei }
+  const rec = { zh: e.text, icon: e.image ? 'https://web.poecdn.com' + e.image : null, cat: (/^[\x00-\x7f]*$/.test(g.label || '') && CAT_ZH[g.id]) || g.label || g.id, catId: g.id, ord: gi * 1000 + ei }
   if (e.id) twById.set(e.id, rec)
   const art = artOfImage(e.image || ''); if (!art) return
   const leaf = art.split('/').pop()
