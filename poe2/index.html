@@ -370,7 +370,7 @@ footer b{color:var(--ink2)}
       <a href="./" class="on">POE2</a>
     </nav>
     <div class="meta">
-      <span class="rate hidem">1 神聖 ≈ <b id="rateEx">—</b> 崇高 <small id="rateNote"></small><span id="rateCh"></span></span>
+      <span class="rate hidem"><span id="rateL">1 神聖 ≈ </span><b id="rateEx">—</b><span id="rateU"> 崇高</span> <small id="rateNote"></small><span id="rateCh"></span></span>
       <button class="iconbtn" id="theme" title="深淺色">◐</button>
     </div>
   </div>
@@ -504,7 +504,7 @@ const pTitle=it=> `掛單賣參考價（最近 ${it.sellN} 個有成交的小時
 function priceHtml(it){
   if(it.u){ const x=it.u; if(x.p==null) return `<div class="p1 na">—${DIV}</div><div class="p2">${x.c?'掛單沒有可換算的標價':'沒有在線掛單'}</div>`;
     return `<div class="p1" title="在線最便宜的 ${x.k} 筆掛單（去掉最低的釣魚價）取中位數">${fmt(x.p)}${DIV}</div><div class="p2" title="神聖石價 × 匯率換算">≈ ${fmt(x.p*RATE)}${EX}</div>`; }
-  if(it.base) return `<div class="p1">1.00${DIV}</div><div class="p2">= ${RATE}${EX}（基準）</div>`;
+  if(it.base) return `<div class="p1">1.00${DIV}</div><div class="p2">${T.rateExalted?`= ${RATE}${EX}（基準）`:`（基準）換${EX}尚無成交`}</div>`;
   if(it.id===EXID) return `<div class="p1">${fmt(1/RATE)}${DIV}</div><div class="p2">= 1.00${EX}</div>`;
   if(it.div==null){ const q=it.ex, st=q.ago?' stale':''; // 只有崇高石成交：上排神聖石留空，下排是崇高石實際成交價
     return `<div class="p1 na" title="7 天內沒有神聖石成交">—${DIV}</div><div class="p2 exonly${st}" title="崇高石掛單賣參考價（最近 ${q.sellN} 個有成交的小時）${q.ago?`（${span(q.ago)} 的成交，${agoTxt(q.ago)}）`:''}">${fmt(q.sell)}${EX}</div>`; }
@@ -517,10 +517,13 @@ function priceHtml(it){
 // 漲跌：不到 1% 寫「持平」；成交太少（null）不計算（同 POE1）
 const chgTxt=v=> v==null? '<span class="d flat" title="成交太少，不計算">—</span>' : Math.abs(v)<1? '<span class="d flat">持平</span>' : `<span class="d ${v>0?'up':'down'}">${v>0?'▲':'▼'}${Math.abs(v).toFixed(1)}%</span>`;
 function paintHead(){
-setTxt('league', T.league||'—'); setTxt('rateEx', RATE); setTxt('rateEx2', RATE);
+setTxt('league', T.league||'—');
+// 還沒有神聖↔崇高成交（例如剛開服）：不顯示預設的 100，免得被當成真實匯率；崇高價換算暫用 100，頁尾說明
+const noRate=!T.rateExalted; setTxt('rateL', noRate?'神聖石換崇高石 ':'1 神聖 ≈ '); setTxt('rateEx', noRate?'尚無成交':RATE); $("#rateU").hidden=noRate;
+setTxt('rateEx2', noRate?RATE+'（尚無成交，暫用預設值）':RATE);
 // 混沌石匯率（台服混沌市場很小，只當參考；成交超過 3 小時前變灰）
 const rc=T.rateChaos, chT=rc?`1 神聖石換混沌石：${span(T.chAgo||0)} 成交${T.chAgo?`（${agoTxt(T.chAgo)}）`:''}`:'', chB=rc?`<b class="${(T.chAgo||0)>=3?'stale':''}">${rc}</b>`:'';
-document.getElementById('lrate').innerHTML=`1${DIV} = <b>${RATE}</b>${EX}`; /* 手機聯盟列空間不夠，混沌石只放桌面頁首（加了會把篩選鈕擠出畫面）*/
+document.getElementById('lrate').innerHTML=noRate?`${DIV}↔${EX} <b>尚無成交</b>`:`1${DIV} = <b>${RATE}</b>${EX}`; /* 手機聯盟列空間不夠，混沌石只放桌面頁首（加了會把篩選鈕擠出畫面）*/
 const rce=document.getElementById('rateCh'); rce.innerHTML=rc?`· ${chB} 混沌`:''; rce.title=chT;
 // 市場總覽：全部交易對的成交值（換成神聖石）
 const mk=T.mkt, me=document.getElementById('mkt');
