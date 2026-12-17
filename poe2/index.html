@@ -504,8 +504,8 @@ const odd=(avg,[lo,hi])=>[lo<avg/3?'含異常低價成交（不到均價的 1/3�
 const pTitle=it=> `掛單賣參考價（最近 ${it.sellN} 個有成交的小時，賣家賣到的高價；成交均價 ${fmt(it.div)} 神）`+(it.ago?`（${span(it.ago)} 的成交，${agoTxt(it.ago)}）`:'');
 // 價格欄固定兩行：上＝神聖石、下＝崇高石（不隨價格高低換位置，上下對齊好比較）
 function priceHtml(it){
-  if(it.u){ const x=it.u; if(x.p==null) return `<div class="p1 na">—${DIV}</div><div class="p2">${x.c?'掛單沒有可換算的標價':'沒有在線掛單'}</div>`;
-    return `<div class="p1" title="在線最便宜的 ${x.k} 筆掛單（去掉最低的釣魚價）取中位數">${fmt(x.p)}${DIV}</div><div class="p2" title="神聖石價 × 匯率換算">${exA(x.p,EX)}</div>`; }
+  if(it.u){ const x=it.u; if(x.p==null) return `<div class="p1 na">—${DIV}</div><div class="p2">${x.w?'重新查詢中':x.c?'掛單沒有可換算的標價':'沒有即購掛單'}</div>`;
+    return `<div class="p1" title="最便宜的 ${x.k} 筆即刻購買掛單（已去掉最低的釣魚價）取中位數">${fmt(x.p)}${DIV}</div><div class="p2" title="神聖石價 × 匯率換算">${exA(x.p,EX)}</div>`; }
   if(it.base) return `<div class="p1">1.00${DIV}</div><div class="p2">${T.rateExalted?`= ${RATE}${EX}（基準）`:`（基準）換${EX} 尚無成交`}</div>`;
   if(it.id===EXID) return `<div class="p1">${T.rateExalted?fmt(1/RATE):'尚無成交'}${DIV}</div><div class="p2">= 1.00${EX}</div>`;
   if(it.div==null){ const q=it.ex, st=q.ago?' stale':''; // 只有崇高石成交：上排神聖石留空，下排是崇高石實際成交價
@@ -597,7 +597,7 @@ function sideArrows(){ const sl=$("#side"), max=sl.scrollWidth-sl.clientWidth;
 
 // ---- 篩選範圍 ----
 // 顯示範圍（同 POE1）：全部／有成交價＝24h 內有成交／近 1 小時有人賣＝有成交價且最新一小時有人掛賣（POE1 叫「近 1 小時在售」，同一定義）
-// 傳奇物品：有價格＝有成交價，有在線掛單＝有人賣
+// 傳奇物品：有價格＝有成交價，有即購掛單＝有人賣
 const hasPx=d=>d.u?d.u.p!=null:V(d,'vol')>0, onSale=d=>d.u?d.u.p!=null&&d.u.c>0:V(d,'vol')>0&&!allOut(d);
 function inScope(d){ if(scope==='traded') return hasPx(d); if(scope==='stock') return onSale(d); return true; }
 function updateCounts(){ // 數字跟著目前分類
@@ -717,14 +717,14 @@ function descBox(it){ const x=DESC()[it.id]; if(!x) return '';
   $("#list").addEventListener('pointerout',e=>{ if(e.target.closest('.nm b')&&!e.relatedTarget?.closest?.('.nm b')) hideTip(); });
   addEventListener('scroll',hideTip,{passive:true});
 }
-// 傳奇物品明細：交易站在線掛單的參考價、區間、掛單數、查詢時間
+// 傳奇物品明細：交易站即刻購買掛單的參考價、區間、掛單數、查詢時間
 const ckAgo=(t,short)=>{ const h=Math.floor((Date.now()-t)/3.6e6); return h<1?(short?'1 小時內':'不到 1 小時前'):agoTxt(h); };
 function uniqDetail(it){ const x=it.u, U=window.TW_UNIQ||{}, d=new Date(x.t);
   return `<div class="detail">
-    <div class="wide sec"><b>交易站在線掛單</b>${x.k===1?'<span class="thinTag" title="只有 1 筆在線掛單，可能不準">只有 1 筆，僅供參考</span>':''}</div>
-    <div><div class="k" title="在線最便宜的掛單（最多 10 筆），去掉最低的 1/5（常見的釣魚低價）後取中位數">參考價</div><div class="v">${x.p!=null?`${fmt(x.p)}${DIV}<span class="sub">${exA(x.p,'崇')}</span>`:'—'}</div></div>
+    <div class="wide sec"><b>交易站「即刻購買」掛單</b>${x.k===1?'<span class="thinTag" title="只有 1 筆即購掛單，可能不準">只有 1 筆，僅供參考</span>':''}</div>
+    <div><div class="k" title="最便宜的即刻購買掛單（最多 10 筆，各通貨用本頁匯率換算），去掉最低的 1/5（常見的釣魚低價）後取中位數">參考價</div><div class="v">${x.p!=null?`${fmt(x.p)}${DIV}<span class="sub">${exA(x.p,'崇')}</span>`:'—'}</div></div>
     <div><div class="k">取用的掛單區間</div><div class="v">${x.p!=null?(x.lo===x.hi?fmt(x.lo):`${fmt(x.lo)}～${fmt(x.hi)}`)+DIV+`<span class="sub">${x.k} 筆</span>`:'—'}</div></div>
-    <div><div class="k">在線掛單</div><div class="v">${(x.c||0).toLocaleString()} 筆</div></div>
+    <div><div class="k">即購掛單</div><div class="v">${x.w?'重新查詢中':(x.c||0).toLocaleString()+' 筆'}</div></div>
     <div><div class="k">查詢時間</div><div class="v"><span class="nw">${d.getMonth()+1}/${d.getDate()} ${hm(x.t)}</span><span class="sub">${ckAgo(x.t)}</span></div></div>
     ${x.pp&&x.p?`<div><div class="k">上次查詢</div><div class="v">${fmt(x.pp)}${DIV} ${chgTxt((x.p/x.pp-1)*100)}</div></div>`:''}
     <div class="wide sub">聯盟：${escH(U.league||'—')}${U.league&&U.league!==T.league?`（交易站還沒開放「${escH(T.league)}」，暫用標準模式的價格）`:''}・各家掛單用的通貨依本頁匯率換算成神聖石</div>
@@ -737,10 +737,10 @@ function uniqDetail(it){ const x=it.u, U=window.TW_UNIQ||{}, d=new Date(x.t);
 function rowHtml(it){
   if(it.u) return `<div class="row" data-id="${escH(it.id)}">
     <div class="item"><div class="icon" style="--c:${CATC.Uniques}">${iconHtml(it)}</div><div class="nm"><b${uDesc(it)?' class="hasdesc"':` title="${escH(it.n)}"`}>${escH(it.n)}</b><span>${escH(it.bt)}</span></div></div>
-    <div class="vol">${(it.u.c||0).toLocaleString()}<small>在線掛單</small></div>
+    <div class="vol">${it.u.w?'—':(it.u.c||0).toLocaleString()}<small>即購掛單</small></div>
     <div class="sparkcell"></div>
     <div class="price">${priceHtml(it)}</div>
-    <div class="chg uq"><div><span class="d7lbl">查詢</span>${ckAgo(it.u.t,1)}</div></div>
+    <div class="chg uq"><div><span class="d7lbl">查詢</span>${it.u.w?'排隊中':ckAgo(it.u.t,1)}</div></div>
     ${expanded===it.id?uniqDetail(it):''}
   </div>`;
   const det = expanded===it.id? `<div class="detail">
@@ -770,7 +770,7 @@ function renderList(){ clearTimeout(qTimer); // 貼上查價、換分類等直�
   $("#sort").options[0].text=hotView?'排名順序':'遊戲順序';
   $("#grp").disabled=hotView; $("#grpl").textContent=hotView?'依小分類分組（熱門不分組）':'依小分類分組';
   const tf=t=>new Date(t).toLocaleString('zh-TW',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'});
-  const U=window.TW_UNIQ, uq=!q&&curCat==='Uniques'&&U?`<div class="scopehint">傳奇物品：台服交易站<b>${escH(U.league)}</b>在線最便宜的掛單，每小時查 25 件，貴的、價格變動大的優先；目前 ${U.total} 件有資料${U.league!==T.league?`<br>交易站還沒開放「${escH(T.league)}」，暫用標準模式的價格，開放後自動切換`:''}</div>`:'';
+  const U=window.TW_UNIQ, uq=!q&&curCat==='Uniques'&&U?`<div class="scopehint">傳奇物品：台服交易站<b>${escH(U.league)}</b>最便宜的即刻購買掛單，每小時查 25 次，貴的、價格變動大的優先；目前 ${U.items.filter(x=>!x.w).length}／${U.total} 件已查${U.league!==T.league?`<br>交易站還沒開放「${escH(T.league)}」，暫用標準模式的價格，開放後自動切換`:''}</div>`:'';
   const hint=q?`<div class="scopehint">在<b>全部分類</b>找「${esc(q)}」：${r.length} 項</div>`
     : uq? uq : hotView?`<div class="hotbar"><div class="seg">${[['1','近 1 小時'],['24','近 24 小時']].map(([k,l])=>`<button class="${k===curHot?'on':''}" data-hot="${k}">${l}</button>`).join('')}</div><span class="cap">${tf(T.updated-(curHot==='1'?1:24)*3.6e6)}–${tf(T.updated)} 成交總值（神聖石）${hotIds().length>=30?'前 30 名':`排名，共 ${hotIds().length} 項有成交`}</span></div>`:'';
   if(!r.length){ putList(hint+`<div class="empty">${q?`找不到「${esc(q)}」：7 天內沒有成交紀錄的物品不會列出`:'查無結果'}${scope!=='all'?'，可試試範圍「全部」':''}</div>`, []); return; }

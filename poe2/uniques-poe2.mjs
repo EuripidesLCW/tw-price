@@ -1,4 +1,4 @@
-// POE2 台服傳奇物品價格：查台服交易站（trade2）每個傳奇物品最便宜的在線掛單，產生 uniques-poe2.js
+// POE2 台服傳奇物品價格：查台服交易站（trade2）每個傳奇物品最便宜的「即刻購買」掛單，產生 uniques-poe2.js
 //
 // 頻率限制（2026-12-08 實測 X-Rate-Limit-Ip 標頭；搜尋是瓶頸，取得掛單寬鬆很多）：
 //   搜尋 search：5/10秒(罰60秒)、15/60秒(罰300秒)、30/300秒(罰1800秒)、600/6小時(罰3600秒)
@@ -8,7 +8,9 @@
 // 防懲罰：每次查完讀官方回傳的使用量，任一規則用到 70% 就結束這一輪；收到 429 立刻停，並記住解封時間，期間不再查。
 //
 // 分級更新：依當下價格排名＋波動（見下方 every），還沒查過的優先。
-// 價格：在線賣家依價格低到高取前 10 筆，換算成神聖石，去掉最低的 1/5（常見的釣魚低價），剩下取中位數。
+// 價格：最便宜的 10 筆「即刻購買」掛單換算成神聖石，去掉最低的 1/5（常見的釣魚低價），剩下取中位數。
+//   交易站的價格排序用它自己的舊匯率（2026-12-17 實測 1 崇高石排在 2 神聖石後面），不能直接取前 10 筆：
+//   20 筆以內全抓；超過就另外查一次「只看崇高石標價」，兩批合併後用本頁匯率重排。
 //
 // 用法：node uniques-poe2.mjs [--force] [--max N]   （--force 忽略時段與每小時額度，只在本機測試用）
 import fs from 'node:fs'
@@ -20,6 +22,7 @@ const STATE = path.join(here, 'cache', 'uniques-state.json')
 const OUT = path.join(here, 'uniques-poe2.js')
 const API = 'https://pathofexile.tw/api/trade2'
 const UA = { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120 Safari/537.36' }
+const METHOD = 2 // 價格算法版本：改算法就加 1，舊算法的價格不再顯示、優先重查
 const PER_HOUR = 25, PER_RUN = 13, PER_6H = 150, GAP = 12e3, GUARD = 0.7
 const H = 3.6e6
 const args = process.argv.slice(2), force = args.includes('--force')
@@ -59,7 +62,7 @@ st.items ||= {}; st.log ||= []
 // 雲端快取不見（或第一次在 CI 跑）：從 repo 裡的備援 uniques-poe2.js 還原價格，不要輸出空清單
 if (!fs.existsSync(STATE) && fs.existsSync(OUT)) try {
   const U = Function('const window={};' + fs.readFileSync(OUT, 'utf8') + ';return window.TW_UNIQ')()
-  st.league = U.league; for (const { n, s, ds, ps, ...x } of U.items || []) { if (ds === 'pdb') delete x.d; st.items[n] = x } // 部位、編年史說明是輸出時加的，不存進 state
+  st.league = U.league; for (const { n, s, ds, ps, w, ...x } of U.items || []) { if (ds === 'pdb') delete x.d; st.items[n] = x } // 部位、編年史說明是輸出時加的，不存進 state
 } catch {}
 st.log = st.log.filter(t => now - t < 6 * H)
 
@@ -145,47 +148,66 @@ if (budget > 0) {
     for (const c of items.result) for (const e of c.entries) if (e.flags?.unique && !all.has(e.name)) all.set(e.name, { cat: c.label, base: e.type })
     // 分級看「當下排名」不看固定金額（前期 1 神聖石就很貴，固定門檻會失準）：前 10% 每 3 小時、前 40% 每 12 小時、其餘 24 小時；
     // 上次和前一次價差 ≥30%（實況主帶動、頭目限定裝等）間隔減半。總量仍受每小時 25 次限制，查不完時最逾期的先查
-    const ranked = Object.entries(st.items).filter(([, x]) => x.p != null).sort((a, b) => b[1].p - a[1].p)
+    const ranked = Object.entries(st.items).filter(([, x]) => x.v === METHOD && x.p != null).sort((a, b) => b[1].p - a[1].p)
     const pct = new Map(ranked.map(([n], i) => [n, i / ranked.length]))
     const every = (n, x) => { const q = pct.get(n), base = q == null ? 24 * H : q < 0.1 ? 3 * H : q < 0.4 ? 12 * H : 24 * H
       return x.pp && x.p && Math.abs(x.p / x.pp - 1) >= 0.3 ? base / 2 : base }
     // 有掛單、編年史沒說明、也還沒存交易站詞綴的：當成逾期 1.5 倍補查（不壓過更逾期的熱門物品）
-    const due = [...all.keys()].map(n => { const x = st.items[n]; if (!x) return [n, Infinity]; const o = (now - x.t) / every(n, x)
+    const due = [...all.keys()].map(n => { const x = st.items[n]; if (x?.v !== METHOD) return [n, Infinity]; const o = (now - x.t) / every(n, x)
       return [n, x.c > 0 && !x.d && !pdb.items?.[n]?.d?.length ? Math.max(1.5, o) : o] })
-      .filter(([, o]) => o >= 1).sort((a, b) => b[1] - a[1]).slice(0, budget).map(([n]) => n)
+      .filter(([, o]) => o >= 1).sort((a, b) => a[1] === b[1] ? (st.items[b[0]]?.p || 0) - (st.items[a[0]]?.p || 0) : b[1] - a[1]).slice(0, budget).map(([n]) => n)
 
-    for (const name of due) {
+    // 查一次：回傳 { s: 結果, near: 使用量達 70% }；stop＝要結束這一輪（不動既有價格）
+    const search = async (name, price) => {
       if (done) await sleep(GAP)
-      const old = st.items[name]
       const r = await req(`${API}/search/poe2/${encodeURIComponent(league)}`, { method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ query: { status: { option: 'online' }, name }, sort: { price: 'asc' } }) })
+        body: JSON.stringify({ query: { status: { option: 'securable' }, name, ...(price && { filters: { trade_filters: { filters: { price: { option: price } } } } }) }, sort: { price: 'asc' } }) })
       st.log.push(Date.now()); done++
-      const c1 = check(r)
-      if (c1 === 'block') break
+      const c = check(r)
+      if (c === 'block') return { stop: true }
       const s = await r.json().catch(() => null)
-      // 交易站錯誤頁（維護、5xx、被擋）：不動既有價格，結束這一輪
-      if (!r.ok && !s?.error || !s) { st.lastNote = `搜尋回 ${r.status}，結束這一輪`; break }
+      // 交易站錯誤頁（維護、5xx、被擋）
+      if (!r.ok && !s?.error || !s) { st.lastNote = `搜尋回 ${r.status}，結束這一輪`; return { stop: true } }
+      return { s, near: !!c }
+    }
+    const fetchIds = async (s, ids) => {
+      if (!ids.length) return { res: [] }
+      await sleep(1000)
+      const f = await req(`${API}/fetch/${ids.join(',')}?query=${s.id}&realm=poe2`), c = check(f)
+      if (c === 'block') return { stop: true }
+      const fj = f.ok ? await f.json().catch(() => null) : null
+      if (!fj?.result) { st.lastNote = `取得掛單回 ${f.status}，結束這一輪`; return { stop: true } }
+      return { res: fj.result.filter(x => x?.item), near: !!c }
+    }
+    for (const name of due) {
+      if (done + 2 > budget && done) break // 一件最多查 2 次，額度不夠就留到下一輪
+      const prev = st.items[name], old = prev?.v === METHOD ? prev : prev && { img: prev.img, d: prev.d } // 舊算法的價格不沿用
+      const q1 = await search(name)
+      if (q1.stop) break
+      const s = q1.s
       // 查詢本身被拒（例如名稱有問題）：記下時間照一般間隔再試，不要每輪都排第一個浪費額度
-      if (s.error) { st.items[name] = { ...old, ...all.get(name), t: Date.now(), err: s.error.message, d: old?.d || [] }; console.log(name, '搜尋錯誤', s.error.message); if (c1) break; continue }
-      const ids = (s.result || []).slice(0, 10); let ls = [], img = old?.img, d = old?.d, c2 = ''
-      if (ids.length) {
-        await sleep(1000)
-        const f = await req(`${API}/fetch/${ids.join(',')}?query=${s.id}&realm=poe2`)
-        c2 = check(f)
-        if (c2 === 'block') break
-        const fj = f.ok ? await f.json().catch(() => null) : null
-        if (!fj?.result) { st.lastNote = `取得掛單回 ${f.status}，結束這一輪`; break }
-        img = fj.result.find(x => x?.item?.icon)?.item.icon || img
-        const its = fj.result.map(x => x?.item).filter(i => i?.explicitMods)
-        d = descOf(its.find(i => !i.corrupted) || its[0]) || d || [] // 查過但沒詞綴也記下（空陣列），不再補查
-        ls = fj.result.map(x => x?.listing?.price).filter(p => p && curDiv[p.currency] != null).map(p => p.amount * curDiv[p.currency]).sort((a, b) => a - b)
-      }
+      if (s.error) { st.items[name] = { ...old, ...all.get(name), v: METHOD, t: Date.now(), err: s.error.message, d: old?.d || [] }; console.log(name, '搜尋錯誤', s.error.message); if (q1.near) break; continue }
+      const ids = s.result || [], f1 = await fetchIds(s, ids.slice(0, 10))
+      if (f1.stop) break
+      let f2 = { res: [] }, near = q1.near || f1.near
+      if (ids.length > 20) {
+        const q2 = await search(name, 'exalted')
+        if (q2.stop) break // 查詢被拒時沒有 result，只用第一批
+        f2 = await fetchIds(q2.s, (q2.s.result || []).slice(0, 10)); near ||= q2.near
+      } else if (ids.length > 10) f2 = await fetchIds(s, ids.slice(10))
+      if (f2.stop) break
+      near ||= f2.near
+      const res = [...new Map([...f1.res, ...f2.res].map(x => [x.id, x])).values()] // 兩次查詢可能抓到同一筆
+      const img = res.find(x => x.item.icon)?.item.icon || old?.img
+      const its = res.map(x => x.item).filter(i => i.explicitMods)
+      const d = descOf(its.find(i => !i.corrupted) || its[0]) || old?.d || (res.length ? [] : undefined) // 查過但沒詞綴也記下（空陣列），不再補查
+      const ls = res.map(x => x.listing?.price).filter(p => p && curDiv[p.currency] != null).map(p => p.amount * curDiv[p.currency]).sort((a, b) => a - b).slice(0, 10)
       const k = ls.slice(Math.floor(ls.length / 5)), m = k.length >> 1
       const p = k.length ? (k.length % 2 ? k[m] : (k[m - 1] + k[m]) / 2) : null
       const r4 = v => +v.toPrecision(4), pp = old?.p // 前一次價格：算波動用
-      st.items[name] = { ...all.get(name), t: Date.now(), c: s.total || 0, img, ...(d && { d }), ...(pp != null && { pp }), ...(p != null && { p: r4(p), lo: r4(k[0]), hi: r4(k.at(-1)), k: k.length }) }
+      st.items[name] = { ...all.get(name), v: METHOD, t: Date.now(), c: s.total || 0, img, ...(d && { d }), ...(pp != null && { pp }), ...(p != null && { p: r4(p), lo: r4(k[0]), hi: r4(k.at(-1)), k: k.length }) }
       console.log(name, s.total || 0, '筆', p != null ? r4(p) + ' 神' : '—')
-      if (c1 || c2) { st.lastNote = '官方使用量達 70%，提早結束這一輪'; break }
+      if (near) { st.lastNote = '官方使用量達 70%，提早結束這一輪'; break }
     }
   } catch (e) { st.lastNote = '中斷：' + e.message; console.log(st.lastNote) } // 網路錯誤也要把已查到的價格和查詢紀錄存起來
   st.lastRun = Date.now(); st.lastCount = done
@@ -200,8 +222,10 @@ const baseSlot = new Map(Object.values(st.items).map(x => [x.base, slotOf(x.img 
 const SFX = [[/(戒指|之戒)$/, '戒指'], [/腰帶$/, '腰帶'], [/(項鍊|護身符)$/, '項鍊'], [/(護手|手套)$/, '手套'], [/(靴|鞋|腿甲)$/, '鞋子'], [/(法衣|外套|裝束|鎧甲|胸甲)$/, '胸甲'],
   [/(盔|頭環|便帽|面具|之面|頭冠)$/, '頭盔'], [/法器$/, '法器'], [/箭袋$/, '箭袋'], [/輕盾$/, '輕盾'], [/盾$/, '盾']]
 const sfx = b => SFX.find(([re]) => re.test(b))?.[1]
-const list = Object.entries(st.items).filter(([, x]) => x.c != null || x.p != null) // 只有錯誤、從沒查到的不列
-  .map(([n, x]) => { const q = pdb.items?.[n]
+const list = Object.entries(st.items).filter(([, x]) => x.c != null || x.p != null || x.v !== METHOD) // 只有錯誤、從沒查到的不列
+  .map(([n, o]) => { let x = o
+    if (x.v !== METHOD) { const { p, pp, lo, hi, k, c, ...rest } = x; x = { ...rest, w: 1 } } // 舊算法的價格不顯示，標「重新查詢中」
+    const q = pdb.items?.[n]
     return { n, ...x, s: (q?.cls && (PCLS[q.cls] || q.cls)) || slotOf(x.img || '') || baseSlot.get(x.base) || sfx(x.base || '') || x.cat,
       ...(q?.d?.length ? { d: q.d, ds: 'pdb', ps: q.ps } : x.d?.length ? { ds: 'trade' } : {}) } })
 fs.writeFileSync(OUT + '.tmp', 'window.TW_UNIQ = ' + JSON.stringify({ league: st.league || null, lastRun: st.lastRun || null, note: st.lastNote || '', total: list.length, items: list }))
