@@ -113,9 +113,12 @@ const info = id => {
   const en = v?.name || id.split('/').pop()
   const leaf = ddsLeaf(v)
   const s = slugCands(en).map(k => twById.get(k)).find(Boolean) || (leaf && leafInfo.get(leaf))
-  const catId = s?.catId || 'Misc'
-  const cat = s?.cat || '其他'
-  const r = { id, en, name: s?.zh || en, icon: s?.icon || null, cat, catId, ord: s?.ord ?? 99999, group: subOf(id, catId, cat), unresolved: !s }
+  // 官方清單沒收錄的（1.0 起血脈輔助寶石整組是空的）：分類看 metadata 資料夾、圖示用編年史的同一張圖
+  const g = !s && stat.result.find(g => g.id === (/\/Gems?\/Support/.test(id) ? 'LineageSupportGems' : /\/SoulCores\/Idol/.test(id) ? 'Ritual' : ''))
+  const catId = s?.catId || g?.id || 'Misc'
+  const cat = s?.cat || g?.label || '其他'
+  const dds = v?.visual_identity?.dds_file
+  const r = { id, en, name: s?.zh || en, icon: s?.icon || (dds ? 'https://cdn.poe2db.tw/image/' + dds.replace(/\.dds$/, '.webp') : null), cat, catId, ord: s?.ord ?? 99999, group: subOf(id, catId, cat), unresolved: !s }
   resolved.set(id, r); return r
 }
 
@@ -260,7 +263,7 @@ const DESC_MAX = 60
 const descCache = path.join(cache, 'desc-poe2.json'), descOut = path.join(here, 'desc-poe2.js')
 let descs = {}
 try { descs = JSON.parse(fs.readFileSync(descCache, 'utf8')) } catch { // 雲端快取不見或壞掉：用 repo 裡上一份當底，不用整批重抓
-  try { const j = fs.readFileSync(descOut, 'utf8'); for (const [id, v] of Object.entries(JSON.parse(j.slice(j.indexOf('{'))))) descs[id] = { t: Date.now(), n: '', ...v } } catch {}
+  try { const j = fs.readFileSync(descOut, 'utf8'); for (const [id, v] of Object.entries(JSON.parse(j.slice(j.indexOf('{'))))) descs[id] = { t: Date.now(), ...v } } catch {}
 }
 // 頁面網址：英文名去掉撇號、空白換底線、拿掉「(Level N)」（例 Omen of Refreshment → Omen_of_Refreshment）
 const pdbSlug = en => en.replace(/\s*\(Level \d+\)$/, '').replace(/['’]/g, '').trim().replace(/\s+/g, '_')
@@ -268,13 +271,15 @@ const pdbSlug = en => en.replace(/\s*\(Level \d+\)$/, '').replace(/['’]/g, '')
 const POP_T = [['property', 'p'], ['requirements', 'r'], ['implicitMod', 'm'], ['explicitMod', 'm'], ['bondedMod', 'm'], ['enchantMod', 'm'],
   ['separator', '-'], ['secDescrText', 'd'], ['descrText', 'd'], ['fst-italic', 'd'], ['flavourText', 'f']]
 const unesc = t => t.replace(/&nbsp;/g, ' ').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#0?39;/g, "'").replace(/&#(\d+);/g, (_, n) => String.fromCharCode(+n)).replace(/&amp;/g, '&')
-function parsePopup(html, name, en) {
+function parsePopup(html, name, en, leaf) {
   const segs = []
   for (const m of html.matchAll(/<div class="newItemPopup[^"]*"/g)) {
     const re = /<\/?div\b[^>]*>/g; re.lastIndex = m.index; let depth = 0, d
     while ((d = re.exec(html))) { depth += d[0][1] === '/' ? -1 : 1; if (!depth) break }
     if (d) segs.push(html.slice(m.index, re.lastIndex))
   }
+  // 分頁標籤寫著「繁中名 <small>metadata 檔名</small>」：最精確，有就用它當名稱去找卡片
+  name = unesc(html.match(new RegExp(`data-tabname="([^"<]*?)\\s*<small>${leaf}</small>`))?.[1] || name)
   // 一頁可能有好幾張卡片：先用繁中名找，再用卡片底部的英文名找；都對不到才拿第一張（這時不採用它的名稱）
   const lcOf = x => unesc(x.match(/class="lc">([^<]*)</)?.[1] || '').trim()
   const hit = segs.find(x => lcOf(x) === name) || (en && segs.find(x => unesc(x.replace(/<[^>]+>/g, '\n')).split('\n').some(l => l.trim() === en)))
@@ -297,18 +302,18 @@ let descFetched = 0
 const descDeadline = Date.now() + 60e3
 for (const it of items) {
   const c = descs[it.id]
-  // 已抓到就不再抓（英文名物品要試過拿編年史繁中名才算完成，n 是 '' 表示試過但沒有）；沒抓到的 7 天後再試
-  if (c && ((c.d && (!it.unresolved || c.n != null)) || (!c.d && Date.now() - c.t < 7 * 864e5))) continue
+  // 已抓到就不再抓；官方沒繁中名的還要有編年史名稱（n）才算完成（原本有官方名、後來被官方拿掉的也會補查）；沒抓到的 7 天後再試
+  if (c && ((c.d && (!it.unresolved || c.n || Date.now() - c.tn < 7 * 864e5)) || (!c.d && Date.now() - c.t < 7 * 864e5))) continue
   if (descFetched >= DESC_MAX || Date.now() > descDeadline || !it.en) continue
   descFetched++
   const slug = pdbSlug(it.en)
   let pp = null
   try {
     const r = await fetch('https://poe2db.tw/tw/' + encodeURIComponent(slug), { headers: UA, signal: AbortSignal.timeout(10000) })
-    if (r.ok) pp = parsePopup(await r.text(), it.n, it.en)
+    if (r.ok) pp = parsePopup(await r.text(), it.n, it.en, it.id.split('/').pop())
   } catch {}
   // 這次沒抓到時，保留之前抓到的內容，不要蓋成空的
-  descs[it.id] = pp ? { t: Date.now(), s: slug, n: pp.n, d: pp.d } : c?.d ? { ...c, t: Date.now(), n: c.n ?? '' } : { t: Date.now(), s: slug, d: null }
+  descs[it.id] = pp ? { t: Date.now(), tn: Date.now(), s: slug, n: pp.n, d: pp.d } : c?.d ? { ...c, t: Date.now(), tn: Date.now() } : { t: Date.now(), s: slug, d: null }
   await new Promise(r => setTimeout(r, 300))
 }
 // 輸出前清掉卡片底部的英文名、每個通貨都一樣的「按住 Shift 點擊以分開堆疊」
