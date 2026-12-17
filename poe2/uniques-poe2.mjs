@@ -23,7 +23,8 @@ const OUT = path.join(here, 'uniques-poe2.js')
 const API = 'https://pathofexile.tw/api/trade2'
 const UA = { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120 Safari/537.36' }
 const METHOD = 2 // 價格算法版本：改算法就加 1，舊算法的價格不再顯示、優先重查
-const PER_HOUR = 25, PER_RUN = 13, PER_6H = 150, GAP = 12e3, GUARD = 0.7
+let PER_HOUR = 25, PER_RUN = 13, PER_6H = 150, GAP = 12e3
+const GUARD = 0.7
 const H = 3.6e6
 const args = process.argv.slice(2), force = args.includes('--force')
 const maxArg = Number.isFinite(+args[args.indexOf('--max') + 1]) && args.includes('--max') ? +args[args.indexOf('--max') + 1] : Infinity
@@ -81,6 +82,9 @@ function reason() {
   return ''
 }
 // 用 55 分鐘的窗口算「這小時」：一小時兩輪（約 :07、:47），前一小時同一輪的紀錄剛好 60 分鐘前，排程稍微提早就會被算進來而查不到
+// 追趕模式（使用者 2026-12-17 同意）：還有舊算法的價格待重查時，每小時最多 50 次；全部重查完自動回到 25 次。
+//   一輪 20 次、間隔 9 秒（約 4 分鐘，CI 上限 6 分鐘）：低於 30 次/300 秒的 70%，實際每小時約 40 次
+if (Object.values(st.items).some(x => x.v !== METHOD)) { PER_HOUR = 50; PER_RUN = 20; PER_6H = 300; GAP = 9e3 }
 const hourUsed = st.log.filter(t => now - t < 55 * 6e4).length
 let budget = force ? Math.min(PER_RUN, maxArg) : Math.min(PER_RUN, maxArg, PER_HOUR - hourUsed, PER_6H - st.log.length)
 const skip = reason()
