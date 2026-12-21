@@ -443,7 +443,7 @@ footer b{color:var(--ink2)}
     </section>
 
     <footer>
-      資料來源：POE2 台服遊戲內通貨交換官方每小時成交摘要（<b>webtw.poecdn.com</b>），每 20 分鐘自動更新。<b>神聖石本位</b>——價格是「掛單賣參考價」——最近 6 個有成交的小時裡，每小時賣家賣到的最高價取中位數（只用實際成交，不跨幣換算）；下排崇高石：崇高石市場有成交就是實際成交價，沒有就以匯率換算並標「≈」（1 神聖 ≈ <span id="rateEx2">—</span> 崇高）。「市場成交」是全部交易對的成交值換算成神聖石（物品↔物品的交易對不算）；頁面最上方的三個匯率是各自市場最近一次成交的均價（混沌石換崇高石是兩者直接成交的價格，不是換算）。24 小時內沒成交的物品列出 7 天內最近一次成交，標「幾小時前／幾天前」。<b>傳奇物品</b>不在通貨交換裡，改查台服交易站（<b>pathofexile.tw</b>）的即刻購買掛單（只算目前有現貨的）：列出最便宜和最貴的一筆，換算成神聖石；明細的參考價是最便宜的最多 10 筆去掉最低的 1/5 後取中位數；官方查詢有次數限制，每小時只查 25 次（一件要 1～4 次），價格排名前面、價格變動大的優先，全部輪一遍要幾天，所以每件都標查詢時間。掛單價不等於成交價，僅供參考。<br>
+      資料來源：POE2 台服遊戲內通貨交換官方每小時成交摘要（<b>webtw.poecdn.com</b>），每 20 分鐘自動更新。<b>神聖石本位</b>——價格是「掛單賣參考價」——最近 6 個有成交的小時裡，每小時賣家賣到的最高價取中位數（只用實際成交，不跨幣換算）；下排崇高石：崇高石市場有成交就是實際成交價，沒有就以匯率換算並標「≈」（1 神聖 ≈ <span id="rateEx2">—</span> 崇高）。「市場成交」是全部交易對的成交值換算成神聖石（物品↔物品的交易對不算）；頁面最上方的三個匯率是各自市場最近一次成交的均價（混沌石換崇高石是兩者直接成交的價格，不是換算）。24 小時內沒成交的物品列出 7 天內最近一次成交，標「幾小時前／幾天前」。<b>傳奇物品</b>不在通貨交換裡，改查台服交易站（<b>pathofexile.tw</b>）的即刻購買掛單（只算目前有現貨的）：列出最便宜和最貴的一筆（超過參考價 10 倍的不算），換算成神聖石；明細的參考價是最便宜的最多 10 筆去掉最低的 1/5 後取中位數；官方查詢有次數限制，每小時約查 40 次（一件要 1～4 次），價格排名前面、價格變動大的優先，全部輪一遍要一兩天，所以每件都標查詢時間。掛單價不等於成交價，僅供參考。<br>
       分類依官方 trade2 交易站分組；小分類由物品類型細分。漲跌採台股慣例：<span style="color:var(--up)">紅▲漲</span>、<span style="color:var(--down)">綠▼跌</span>。
       <div class="note">物品名稱與圖示取自官方台服交易站，官方資料缺的少數物品用流亡2編年史的譯名。物品敘述取自 <a href="https://poe2db.tw/tw/" target="_blank" rel="noopener">流亡2編年史（poe2db.tw）</a>，內容採 <a href="https://creativecommons.org/licenses/by-nc-sa/3.0/" target="_blank" rel="noopener">CC BY-NC-SA 3.0</a> 授權。</div>
     </footer>
@@ -516,8 +516,7 @@ const uPx=v=>v<0.1&&T.rateExalted?fmt(v*RATE)+EX:fmt(v)+DIV;
 function priceHtml(it){
   if(it.u){ const x=it.u; if(x.p==null) return `<div class="p1 na">—${DIV}</div><div class="p2">${x.w?'重新查詢中':x.c?'掛單沒有可換算的標價':'沒有即購掛單'}</div>`;
     if(x.mx==null) return `<div class="p1" title="最便宜的 ${x.k} 筆即刻購買掛單取中位數；最低／最高價排隊查詢中">${uPx(x.p)}</div><div class="p2">參考價，高低價待查</div>`;
-    const far=x.mx>=x.p*10; // 遠高於行情：照列但變灰
-    return `<div class="p1 lh" title="現貨（即刻購買）最便宜的一筆"><small>最低</small>${uPx(x.mn)}</div><div class="p1 lh hi${far?' stale':''}" title="現貨（即刻購買）最貴的一筆${far?'；是參考價的 10 倍以上，多半是賣家亂開的價':''}"><small>最高</small>${uPx(x.mx)}</div>`; }
+    return `<div class="p1 lh" title="現貨（即刻購買）最便宜的一筆"><small>最低</small>${uPx(x.mn)}</div><div class="p1 lh hi" title="現貨（即刻購買）最貴的一筆，不算超過參考價 10 倍的（多半是賣家亂開）"><small>最高</small>${uPx(x.mx)}</div>`; }
   if(it.base) return `<div class="p1">1.00${DIV}</div><div class="p2">${T.rateExalted?`= ${RATE}${EX}（基準）`:`（基準）換${EX} 尚無成交`}</div>`;
   if(it.id===EXID) return `<div class="p1">${T.rateExalted?fmt(1/RATE):'尚無成交'}${DIV}</div><div class="p2">= 1.00${EX}</div>`;
   if(it.div==null){ const q=it.ex, st=q.ago?' stale':''; // 只有崇高石成交：上排神聖石留空，下排是崇高石實際成交價
@@ -785,7 +784,7 @@ function renderList(){ clearTimeout(qTimer); // 貼上查價、換分類等直�
   $("#sort").options[0].text=hotView?'排名順序':'遊戲順序';
   $("#grp").disabled=hotView; $("#grpl").textContent=hotView?'依小分類分組（熱門不分組）':'依小分類分組';
   const tf=t=>new Date(t).toLocaleString('zh-TW',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'});
-  const U=window.TW_UNIQ, uq=!q&&curCat==='Uniques'&&U?`<div class="scopehint">傳奇物品：台服交易站<b>${escH(U.league)}</b>現貨（即刻購買）掛單的最低價與最高價，灰色的最高價是參考價 10 倍以上，多半是亂開的；每小時查 25 次，貴的、價格變動大的優先；目前 ${U.items.filter(x=>!x.w).length}／${U.total} 件已查${U.league!==T.league?`<br>交易站還沒開放「${escH(T.league)}」，暫用標準模式的價格，開放後自動切換`:''}</div>`:'';
+  const U=window.TW_UNIQ, uq=!q&&curCat==='Uniques'&&U?`<div class="scopehint">傳奇物品：台服交易站<b>${escH(U.league)}</b>現貨（即刻購買）掛單的最低價與最高價（最高價不算超過參考價 10 倍的，多半是亂開）；每小時約查 40 次，貴的、價格變動大的優先；目前 ${U.items.filter(x=>!x.w).length}／${U.total} 件已查${U.league!==T.league?`<br>交易站還沒開放「${escH(T.league)}」，暫用標準模式的價格，開放後自動切換`:''}</div>`:'';
   const hint=q?`<div class="scopehint">在<b>全部分類</b>找「${esc(q)}」：${r.length} 項</div>`
     : uq? uq : hotView?`<div class="hotbar"><div class="seg">${[['1','近 1 小時'],['24','近 24 小時']].map(([k,l])=>`<button class="${k===curHot?'on':''}" data-hot="${k}">${l}</button>`).join('')}</div><span class="cap">${tf(T.updated-(curHot==='1'?1:24)*3.6e6)}–${tf(T.updated)} 成交總值（神聖石）${hotIds().length>=30?'前 30 名':`排名，共 ${hotIds().length} 項有成交`}</span></div>`:'';
   if(!r.length){ putList(hint+`<div class="empty">${q?`找不到「${esc(q)}」：7 天內沒有成交紀錄的物品不會列出`:'查無結果'}${scope!=='all'?'，可試試範圍「全部」':''}</div>`, []); return; }
@@ -886,7 +885,7 @@ function showItem(it){
 }
 // 查不到：收起上一個物品、清單改搜這個名稱（顯示查無結果），捲回頂端並跳提示，避免把上一個物品的價格看成這個的
 function noPrice(t){ const nm=String(t).split(/\r?\n/).map(l=>l.trim()).find(l=>l&&!/^[^:：]{1,12}[:：]\s/.test(l))??'這個物品';
-  const msg=/^\s*(稀有度|Rarity)\s*[:：]\s*(傳奇|Unique)/m.test(t)?'傳奇物品還沒查到價格（交易站查詢有次數限制，每小時查 25 次，全部輪一遍要幾天）':'7 天內沒有成交紀錄（沒人交易，或不是通貨交換的物品）';
+  const msg=/^\s*(稀有度|Rarity)\s*[:：]\s*(傳奇|Unique)/m.test(t)?'傳奇物品還沒查到價格（交易站查詢有次數限制，每小時約查 40 次，全部輪一遍要一兩天）':'7 天內沒有成交紀錄（沒人交易，或不是通貨交換的物品）';
   $("#clip").classList.add('miss'); $("#clip").innerHTML=`<b>${escH(nm)}</b>　${msg}`;
   expanded=null; if(nm!=='這個物品'){ $("#q").value=nm; $("#clr").style.display='block'; } updateCounts(); renderSide(); renderList(); markDirty(); save(); scrollTo(0,0);
   const ts=$("#toast"); ts.textContent=`「${nm}」${msg}`; ts.classList.add('show'); clearTimeout(noPrice.t); noPrice.t=setTimeout(()=>ts.classList.remove('show'),4000); }

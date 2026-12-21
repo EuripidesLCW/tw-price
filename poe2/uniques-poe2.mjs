@@ -3,17 +3,17 @@
 // 頻率限制（2026-12-08 實測 X-Rate-Limit-Ip 標頭；搜尋是瓶頸，取得掛單寬鬆很多）：
 //   搜尋 search：5/10秒(罰60秒)、15/60秒(罰300秒)、30/300秒(罰1800秒)、600/6小時(罰3600秒)
 //   取得 fetch ：12/4秒、16/12秒、50/300秒、1000/6小時
-// 我們的上限（使用者同意的方案 A）：每小時最多 25 次搜尋（官方長期上限的 25%），每次間隔 12 秒，
-//   分兩批跑（每批最多 13 次），避開 :20–:40 那一輪（官方新資料發布後的那次更新不被拖慢）。
+// 我們的上限（使用者 2026-12-21 同意固定加速）：每小時最多 50 次搜尋（官方長期上限的 50%），每次間隔 9 秒，
+//   分兩批跑（每批最多 20 次，實際每小時約 40 次），避開 :20–:40 那一輪（官方新資料發布後的那次更新不被拖慢）。
 // 防懲罰：每次查完讀官方回傳的使用量，任一規則用到 70% 就結束這一輪；收到 429 立刻停，並記住解封時間，期間不再查。
 //
 // 分級更新：依當下價格排名＋波動（見下方 every），還沒查過的優先。
 // 價格：最便宜的 10 筆「即刻購買」掛單換算成神聖石，去掉最低的 1/5（常見的釣魚低價），剩下取中位數。
 //   交易站的價格排序用它自己的舊匯率（2026-12-17 實測 1 崇高石排在 2 神聖石後面），不能直接取前 10 筆：
 //   20 筆以內全抓；超過就另外查一次「只看崇高石標價」，兩批合併後用本頁匯率重排。
-// 最低／最高（mn／mx）：所有即購掛單裡最便宜和最貴的一筆，照實列、不去除極端值（使用者 2026-12-21 要求）。
-//   最高取排序最後 10 筆（超過 100 筆要另查一次由高到低）；裡面沒有神聖石標價時，真正最貴的神聖石掛單會排在崇高石前面看不到，再查一次「只看神聖石標價」。
-//   ponytail: 混沌石等其他通貨標價若比這兩批都貴會漏掉（少見），要完全準確得每種通貨各查一次
+// 最低／最高（mn／mx）：即購掛單裡最便宜的一筆，和不超過參考價 10 倍裡最貴的一筆（使用者 2026-12-21 決定，排除亂開的價）。
+//   交易站把崇高石標價排在神聖石之上，所以分開查：10 倍上限有 1 神聖石以上先找神聖石標價，沒有才找崇高石標價。
+//   ponytail: 有神聖石標價時不再比崇高石／混沌石標價，後者若更貴會漏掉（少見），要完全準確得每種通貨各查一次
 //
 // 用法：node uniques-poe2.mjs [--force] [--max N]   （--force 忽略時段與每小時額度，只在本機測試用）
 import fs from 'node:fs'
@@ -26,7 +26,8 @@ const OUT = path.join(here, 'uniques-poe2.js')
 const API = 'https://pathofexile.tw/api/trade2'
 const UA = { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120 Safari/537.36' }
 const METHOD = 2 // 價格算法版本：改算法就加 1，舊算法的價格不再顯示、優先重查
-let PER_HOUR = 25, PER_RUN = 13, PER_6H = 150, GAP = 12e3
+const PER_HOUR = 50, PER_RUN = 20, PER_6H = 300, GAP = 9e3
+const CAP = 10 // 最高價只算參考價幾倍以內的掛單
 const GUARD = 0.7
 const H = 3.6e6
 const args = process.argv.slice(2), force = args.includes('--force')
@@ -69,6 +70,7 @@ if (!fs.existsSync(STATE) && fs.existsSync(OUT)) try {
   st.league = U.league; for (const { n, s, ds, ps, w, ...x } of U.items || []) { if (ds === 'pdb') delete x.d; st.items[n] = x } // 部位、編年史說明是輸出時加的，不存進 state
 } catch {}
 st.log = st.log.filter(t => now - t < 6 * H)
+for (const x of Object.values(st.items)) if (x.mx > x.p * CAP) delete x.mx // 加上限以前存的最高價：重查
 
 // 通貨匯率：用同一次執行剛產生的 data-poe2.js（神聖石本位）
 global.window = {}
@@ -85,9 +87,6 @@ function reason() {
   return ''
 }
 // 用 55 分鐘的窗口算「這小時」：一小時兩輪（約 :07、:47），前一小時同一輪的紀錄剛好 60 分鐘前，排程稍微提早就會被算進來而查不到
-// 追趕模式（使用者 2026-12-17 同意）：還有舊算法的價格待重查時，每小時最多 50 次；全部重查完自動回到 25 次。
-//   一輪 20 次、間隔 9 秒（約 4 分鐘，CI 上限 6 分鐘）：低於 30 次/300 秒的 70%，實際每小時約 40 次
-if (Object.values(st.items).some(x => x.v !== METHOD)) { PER_HOUR = 50; PER_RUN = 20; PER_6H = 300; GAP = 9e3 }
 const hourUsed = st.log.filter(t => now - t < 55 * 6e4).length
 let budget = force ? Math.min(PER_RUN, maxArg) : Math.min(PER_RUN, maxArg, PER_HOUR - hourUsed, PER_6H - st.log.length)
 const skip = reason()
@@ -156,7 +155,7 @@ if (budget > 0) {
     // 官方改名或移除的（例：英文名後來有了中文名）：舊名永遠查不到，會一直算「待重查」而停不了追趕模式，刪掉。清單異常短時不刪
     if (all.size > 100) for (const n of Object.keys(st.items)) if (!all.has(n)) delete st.items[n]
     // 分級看「當下排名」不看固定金額（前期 1 神聖石就很貴，固定門檻會失準）：前 10% 每 3 小時、前 40% 每 12 小時、其餘 24 小時；
-    // 上次和前一次價差 ≥30%（實況主帶動、頭目限定裝等）間隔減半。總量仍受每小時 25 次限制，查不完時最逾期的先查
+    // 上次和前一次價差 ≥30%（實況主帶動、頭目限定裝等）間隔減半。總量仍受每小時 50 次限制，查不完時最逾期的先查
     const ranked = Object.entries(st.items).filter(([, x]) => x.v === METHOD && x.p != null).sort((a, b) => b[1].p - a[1].p)
     const pct = new Map(ranked.map(([n], i) => [n, i / ranked.length]))
     const every = (n, x) => { const q = pct.get(n), base = q == null ? 24 * H : q < 0.1 ? 3 * H : q < 0.4 ? 12 * H : 24 * H
@@ -171,7 +170,7 @@ if (budget > 0) {
     const search = async (name, price, dir = 'asc') => {
       if (done) await sleep(GAP)
       const r = await req(`${API}/search/poe2/${encodeURIComponent(league)}`, { method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ query: { status: { option: 'securable' }, name, ...(price && { filters: { trade_filters: { filters: { price: { option: price } } } } }) }, sort: { price: dir } }) })
+        body: JSON.stringify({ query: { status: { option: 'securable' }, name, ...(price && { filters: { trade_filters: { filters: { price } } } }) }, sort: { price: dir } }) })
       st.log.push(Date.now()); done++
       const c = check(r)
       if (c === 'block') return { stop: true }
@@ -201,37 +200,39 @@ if (budget > 0) {
       if (f1.stop) break
       let f2 = { res: [] }, near = q1.near || f1.near
       if (ids.length > 20) {
-        const q2 = await search(name, 'exalted')
+        const q2 = await search(name, { option: 'exalted' })
         if (q2.stop) break // 查詢被拒時沒有 result，只用第一批
         f2 = await fetchIds(q2.s, (q2.s.result || []).slice(0, 10)); near ||= q2.near
       } else if (ids.length > 10) f2 = await fetchIds(s, ids.slice(10))
       if (f2.stop) break
       near ||= f2.near
-      // 最貴的一批（20 筆以內前面已全抓）
-      const hi = []; let hiErr = '' // 查詢被拒：不寫最高價（否則會把便宜的掛單當成最高）
-      if (ids.length > 20) {
-        let q = q1, last = ids.slice(-10)
-        if (s.total > ids.length) { q = await search(name, null, 'desc'); if (q.stop) break; near ||= q.near; hiErr = q.s.error?.message || ''; last = (q.s.result || []).slice(0, 10) }
-        let f = await fetchIds(q.s, last)
-        if (f.stop) break
-        near ||= f.near; hi.push(...f.res)
-        if (!hiErr && !hi.some(x => x.listing?.price?.currency === 'divine')) {
-          q = await search(name, 'divine', 'desc'); if (q.stop) break
-          hiErr = q.s.error?.message || ''
-          f = await fetchIds(q.s, (q.s.result || []).slice(0, 10)); if (f.stop) break
-          near ||= q.near || f.near; hi.push(...f.res)
-        }
-      }
       const res = [...new Map([...f1.res, ...f2.res].map(x => [x.id, x])).values()] // 兩次查詢可能抓到同一筆
       const img = res.find(x => x.item.icon)?.item.icon || old?.img
       const its = res.map(x => x.item).filter(i => i.explicitMods)
       const d = descOf(its.find(i => !i.corrupted) || its[0]) || old?.d || (res.length ? [] : undefined) // 查過但沒詞綴也記下（空陣列），不再補查
       const px = r => r.map(x => x.listing?.price).filter(p => p && curDiv[p.currency] != null).map(p => p.amount * curDiv[p.currency]).sort((a, b) => a - b)
-      const low = px(res), every1 = px([...res, ...hi]), ls = low.slice(0, 10)
+      const low = px(res), ls = low.slice(0, 10)
       const k = ls.slice(Math.floor(ls.length / 5)), m = k.length >> 1
       const p = k.length ? (k.length % 2 ? k[m] : (k[m - 1] + k[m]) / 2) : null
+      // 最高價：不超過參考價 10 倍裡最貴的一筆（20 筆以內前面已全抓）。先看排序最後 10 筆（不用多查），沒有合用的才請交易站找上限以內最貴的
+      const lim = p * CAP, hi = []; let hiErr = '', stop = false // hiErr：查詢被拒，不寫最高價（否則會把便宜的掛單當成最高）
+      if (p != null && ids.length > 20) {
+        const has = cur => hi.some(x => x.listing?.price?.currency === cur && x.listing.price.amount * curDiv[cur] <= lim)
+        const add = f => { if (f.stop) stop = true; else { near ||= f.near; hi.push(...f.res) } }
+        const curs = lim >= 1 ? ['divine', 'exalted'] : ['exalted']
+        if (s.total <= ids.length) add(await fetchIds(s, ids.slice(-10)))
+        for (const cur of curs) {
+          if (stop || hiErr || has(curs[0]) || has(cur)) break
+          const q = await search(name, { option: cur, max: Math.floor(lim / curDiv[cur]) }, 'desc')
+          if (q.stop) { stop = true; break }
+          near ||= q.near; hiErr = q.s.error?.message || ''
+          if (!hiErr) add(await fetchIds(q.s, (q.s.result || []).slice(0, 10)))
+        }
+      }
+      if (stop) break
+      const inCap = px([...res, ...hi]).filter(v => v <= lim)
       const r4 = v => +v.toPrecision(4), pp = old?.p // 前一次價格：算波動用
-      st.items[name] = { ...all.get(name), v: METHOD, t: Date.now(), c: s.total || 0, img, ...(d && { d }), ...(pp != null && { pp }), ...(p != null && { p: r4(p), lo: r4(k[0]), hi: r4(k.at(-1)), k: k.length, ...(!hiErr && { mn: r4(every1[0]), mx: r4(every1.at(-1)) }) }), ...(hiErr && { err: hiErr }) }
+      st.items[name] = { ...all.get(name), v: METHOD, t: Date.now(), c: s.total || 0, img, ...(d && { d }), ...(pp != null && { pp }), ...(p != null && { p: r4(p), lo: r4(k[0]), hi: r4(k.at(-1)), k: k.length, ...(!hiErr && { mn: r4(inCap[0]), mx: r4(inCap.at(-1)) }) }), ...(hiErr && { err: hiErr }) }
       console.log(name, s.total || 0, '筆', p != null ? r4(p) + ' 神' : '—')
       if (near) { st.lastNote = '官方使用量達 70%，提早結束這一輪'; break }
     }
