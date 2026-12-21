@@ -11,6 +11,9 @@
 // 價格：最便宜的 10 筆「即刻購買」掛單換算成神聖石，去掉最低的 1/5（常見的釣魚低價），剩下取中位數。
 //   交易站的價格排序用它自己的舊匯率（2026-12-17 實測 1 崇高石排在 2 神聖石後面），不能直接取前 10 筆：
 //   20 筆以內全抓；超過就另外查一次「只看崇高石標價」，兩批合併後用本頁匯率重排。
+// 最低／最高（mn／mx）：所有即購掛單裡最便宜和最貴的一筆，照實列、不去除極端值（使用者 2026-12-21 要求）。
+//   最高取排序最後 10 筆（超過 100 筆要另查一次由高到低）；裡面沒有神聖石標價時，真正最貴的神聖石掛單會排在崇高石前面看不到，再查一次「只看神聖石標價」。
+//   ponytail: 混沌石等其他通貨標價若比這兩批都貴會漏掉（少見），要完全準確得每種通貨各查一次
 //
 // 用法：node uniques-poe2.mjs [--force] [--max N]   （--force 忽略時段與每小時額度，只在本機測試用）
 import fs from 'node:fs'
@@ -159,15 +162,16 @@ if (budget > 0) {
     const every = (n, x) => { const q = pct.get(n), base = q == null ? 24 * H : q < 0.1 ? 3 * H : q < 0.4 ? 12 * H : 24 * H
       return x.pp && x.p && Math.abs(x.p / x.pp - 1) >= 0.3 ? base / 2 : base }
     // 有掛單、編年史沒說明、也還沒存交易站詞綴的：當成逾期 1.5 倍補查（不壓過更逾期的熱門物品）
-    const due = [...all.keys()].map(n => { const x = st.items[n]; if (x?.v !== METHOD) return [n, Infinity]; const o = (now - x.t) / every(n, x)
+    const due = [...all.keys()].map(n => { const x = st.items[n]; if (x?.v !== METHOD) return [n, Infinity]; let o = (now - x.t) / every(n, x)
+      if (x.p != null && x.mx == null && !x.err) o = Math.max(8, o) // 還沒有最低／最高價：優先補查，但逾期 24 小時的熱門物品仍會輪到
       return [n, x.c > 0 && !x.d && !pdb.items?.[n]?.d?.length ? Math.max(1.5, o) : o] })
       .filter(([, o]) => o >= 1).sort((a, b) => a[1] === b[1] ? (st.items[b[0]]?.p || 0) - (st.items[a[0]]?.p || 0) : b[1] - a[1]).slice(0, budget).map(([n]) => n)
 
     // 查一次：回傳 { s: 結果, near: 使用量達 70% }；stop＝要結束這一輪（不動既有價格）
-    const search = async (name, price) => {
+    const search = async (name, price, dir = 'asc') => {
       if (done) await sleep(GAP)
       const r = await req(`${API}/search/poe2/${encodeURIComponent(league)}`, { method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ query: { status: { option: 'securable' }, name, ...(price && { filters: { trade_filters: { filters: { price: { option: price } } } } }) }, sort: { price: 'asc' } }) })
+        body: JSON.stringify({ query: { status: { option: 'securable' }, name, ...(price && { filters: { trade_filters: { filters: { price: { option: price } } } } }) }, sort: { price: dir } }) })
       st.log.push(Date.now()); done++
       const c = check(r)
       if (c === 'block') return { stop: true }
@@ -186,7 +190,7 @@ if (budget > 0) {
       return { res: fj.result.filter(x => x?.item), near: !!c }
     }
     for (const name of due) {
-      if (done + 2 > budget && done) break // 一件最多查 2 次，額度不夠就留到下一輪
+      if (done + 4 > budget && done) break // 一件最多查 4 次，額度不夠就留到下一輪
       const prev = st.items[name], old = prev?.v === METHOD ? prev : prev && { img: prev.img, d: prev.d } // 舊算法的價格不沿用
       const q1 = await search(name)
       if (q1.stop) break
@@ -203,15 +207,31 @@ if (budget > 0) {
       } else if (ids.length > 10) f2 = await fetchIds(s, ids.slice(10))
       if (f2.stop) break
       near ||= f2.near
+      // 最貴的一批（20 筆以內前面已全抓）
+      const hi = []; let hiErr = '' // 查詢被拒：不寫最高價（否則會把便宜的掛單當成最高）
+      if (ids.length > 20) {
+        let q = q1, last = ids.slice(-10)
+        if (s.total > ids.length) { q = await search(name, null, 'desc'); if (q.stop) break; near ||= q.near; hiErr = q.s.error?.message || ''; last = (q.s.result || []).slice(0, 10) }
+        let f = await fetchIds(q.s, last)
+        if (f.stop) break
+        near ||= f.near; hi.push(...f.res)
+        if (!hiErr && !hi.some(x => x.listing?.price?.currency === 'divine')) {
+          q = await search(name, 'divine', 'desc'); if (q.stop) break
+          hiErr = q.s.error?.message || ''
+          f = await fetchIds(q.s, (q.s.result || []).slice(0, 10)); if (f.stop) break
+          near ||= q.near || f.near; hi.push(...f.res)
+        }
+      }
       const res = [...new Map([...f1.res, ...f2.res].map(x => [x.id, x])).values()] // 兩次查詢可能抓到同一筆
       const img = res.find(x => x.item.icon)?.item.icon || old?.img
       const its = res.map(x => x.item).filter(i => i.explicitMods)
       const d = descOf(its.find(i => !i.corrupted) || its[0]) || old?.d || (res.length ? [] : undefined) // 查過但沒詞綴也記下（空陣列），不再補查
-      const ls = res.map(x => x.listing?.price).filter(p => p && curDiv[p.currency] != null).map(p => p.amount * curDiv[p.currency]).sort((a, b) => a - b).slice(0, 10)
+      const px = r => r.map(x => x.listing?.price).filter(p => p && curDiv[p.currency] != null).map(p => p.amount * curDiv[p.currency]).sort((a, b) => a - b)
+      const low = px(res), every1 = px([...res, ...hi]), ls = low.slice(0, 10)
       const k = ls.slice(Math.floor(ls.length / 5)), m = k.length >> 1
       const p = k.length ? (k.length % 2 ? k[m] : (k[m - 1] + k[m]) / 2) : null
       const r4 = v => +v.toPrecision(4), pp = old?.p // 前一次價格：算波動用
-      st.items[name] = { ...all.get(name), v: METHOD, t: Date.now(), c: s.total || 0, img, ...(d && { d }), ...(pp != null && { pp }), ...(p != null && { p: r4(p), lo: r4(k[0]), hi: r4(k.at(-1)), k: k.length }) }
+      st.items[name] = { ...all.get(name), v: METHOD, t: Date.now(), c: s.total || 0, img, ...(d && { d }), ...(pp != null && { pp }), ...(p != null && { p: r4(p), lo: r4(k[0]), hi: r4(k.at(-1)), k: k.length, ...(!hiErr && { mn: r4(every1[0]), mx: r4(every1.at(-1)) }) }), ...(hiErr && { err: hiErr }) }
       console.log(name, s.total || 0, '筆', p != null ? r4(p) + ' 神' : '—')
       if (near) { st.lastNote = '官方使用量達 70%，提早結束這一輪'; break }
     }
@@ -230,7 +250,7 @@ const SFX = [[/(戒指|之戒)$/, '戒指'], [/腰帶$/, '腰帶'], [/(項鍊|�
 const sfx = b => SFX.find(([re]) => re.test(b))?.[1]
 const list = Object.entries(st.items).filter(([, x]) => x.c != null || x.p != null || x.v !== METHOD) // 只有錯誤、從沒查到的不列
   .map(([n, o]) => { let x = o
-    if (x.v !== METHOD) { const { p, pp, lo, hi, k, c, ...rest } = x; x = { ...rest, w: 1 } } // 舊算法的價格不顯示，標「重新查詢中」
+    if (x.v !== METHOD) { const { p, pp, lo, hi, k, c, mn, mx, ...rest } = x; x = { ...rest, w: 1 } } // 舊算法的價格不顯示，標「重新查詢中」
     const q = pdb.items?.[n]
     return { n, ...x, s: (q?.cls && (PCLS[q.cls] || q.cls)) || slotOf(x.img || '') || baseSlot.get(x.base) || sfx(x.base || '') || x.cat,
       ...(q?.d?.length ? { d: q.d, ds: 'pdb', ps: q.ps } : x.d?.length ? { ds: 'trade' } : {}) } })
