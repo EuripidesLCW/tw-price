@@ -67,14 +67,20 @@ html[data-theme="light"] header{background:linear-gradient(180deg,rgba(238,243,2
 .gameswitch a.on{background:linear-gradient(180deg,var(--accent),var(--accent2)); color:#06121a; box-shadow:0 0 16px var(--glow)}
 .gameswitch a:not(.on):hover{color:var(--ink); background:var(--panel2)}
 .meta{display:flex; align-items:center; gap:14px; font-size:12.5px; color:var(--ink2)}
-.meta .rate b{color:var(--gold); font-weight:600}
+/* 三個匯率：頁面最上方第一眼就看到，手機另起一行三等分 */
+.rates{display:flex; gap:8px; margin-left:10px}
+.rate{padding:5px 14px; border:1px solid var(--line2); border-radius:10px; background:var(--panel); white-space:nowrap; font-size:13.5px; line-height:1.3; color:var(--ink2); font-variant-numeric:tabular-nums}
+.rate b{font-size:19px; font-weight:700; color:var(--gold); margin-left:2px}
+.rate .cur{width:17px; height:17px; vertical-align:-3px}
+.rate small{display:block; font-size:11px; color:var(--ink3)}
+.rate small.old{color:var(--up)}
 .iconbtn{width:35px; height:35px; display:grid; place-items:center; border:1px solid var(--line2); border-radius:9px; background:var(--panel); color:var(--ink2); cursor:pointer; font-size:15px}
 .iconbtn:hover{color:var(--accent); border-color:var(--accent2)}
 
 /* ---------- 版面：左側欄 + 主區 ---------- */
 .app{display:grid; grid-template-columns:232px minmax(0,1fr); gap:22px; padding-top:18px}
 .app>aside,.app>section{min-width:0}
-.side{position:sticky; top:76px; align-self:start; max-height:calc(100vh - 92px); overflow:auto; scrollbar-width:thin}
+.side{position:sticky; top:calc(var(--hh,60px) + 16px); align-self:start; max-height:calc(100vh - var(--hh,60px) - 32px); overflow:auto; scrollbar-width:thin}
 .league{display:flex; align-items:center; gap:8px; font-family:var(--serif); font-size:16px; color:var(--ink); padding:4px 8px 12px}
 .fbtn,.sheethead,.backdrop,.sarr,.stockbtn{display:none}
 .legend{font-size:12px; color:var(--ink3); padding:2px 2px 8px}
@@ -88,8 +94,6 @@ html[data-theme="light"] header{background:linear-gradient(180deg,rgba(238,243,2
 .mkt b{color:var(--ink); font-weight:600; font-variant-numeric:tabular-nums}
 .mkt .u{font-size:11px}
 .mkt .spark{width:72px; height:20px; vertical-align:middle}
-#rateCh{margin-left:8px; color:var(--ink2)}
-#rateCh b.stale{color:var(--ink3)}
 .stamp.old .dot{background:var(--up); box-shadow:0 0 0 3px color-mix(in srgb,var(--up) 25%,transparent)}
 .stamp.old .warn{font-weight:600}
 .toast{position:fixed; left:50%; bottom:24px; z-index:90; transform:translate(-50%,8px); background:var(--accent); color:#06121a; padding:9px 16px; border-radius:10px; font-size:13.5px; font-weight:700; box-shadow:0 6px 24px rgba(0,0,0,.35); opacity:0; pointer-events:none; transition:.3s}
@@ -107,8 +111,6 @@ html[data-theme="light"] .toast{background:#17698a; color:#fff}
 .scopehint b{color:var(--accent); font-weight:600}
 #fbl{overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
 .sidewrap{position:relative}
-.lrate{display:none; margin-left:auto; font-family:var(--sans); font-size:12.5px; color:var(--ink2); align-items:center; gap:2px}
-.lrate b{color:var(--gold); margin-left:4px}
 .league .dot{width:9px; height:9px; border-radius:50%; background:var(--accent); box-shadow:0 0 9px var(--accent)}
 .sidecat{display:flex; align-items:center; gap:10px; width:100%; padding:8px 10px; border-radius:10px; border:1px solid transparent; background:transparent; appearance:none; -webkit-appearance:none; font-family:inherit; color:var(--ink2); font-size:13.5px; cursor:pointer; transition:.13s; text-align:left}
 .sidecat:hover{background:var(--panel); color:var(--ink)}
@@ -161,7 +163,7 @@ select.sort{height:40px; border-radius:10px; border:1px solid var(--line2); back
 .thinTag{margin-left:8px; font-size:11px; font-weight:400; color:var(--ink3); border:1px dashed var(--line2); border-radius:4px; padding:0 5px}
 .foldrow{text-align:right} .cp.fold{padding:10px 18px}
 .price .p2.exreal{color:var(--exc); font-weight:600} .price .p2.exreal.stale{color:var(--ink3)} .price .p2.gap{color:var(--up)}
-.rate b.stale,#lrate b.stale{color:var(--ink3)}
+.rate b.stale{color:var(--ink3)}
 .item{flex:1 1 auto; display:flex; align-items:center; gap:11px; min-width:0}
 .icon{width:36px; height:36px; border-radius:8px; flex:0 0 auto; display:grid; place-items:center; background:
     radial-gradient(circle at 34% 28%, color-mix(in srgb, var(--c,var(--accent)) 45%, transparent), transparent 70%), var(--panel2);
@@ -182,9 +184,7 @@ select.sort{height:40px; border-radius:10px; border:1px solid var(--line2); back
 /* 價格狀態：灰＝不是最新一小時的成交（列上另標幾小時前） */
 .price .p1.stale,.legend .stale{color:var(--ink3)}
 .warn{color:var(--up)}
-#rateNote{font-size:11.5px; color:var(--ink3); margin-left:4px}
 .p2 .u{font-weight:400; font-size:11px}
-.lrate .u{font-size:11px}
 .p2 .cur,.ch .cur{width:13px; height:13px; vertical-align:-2px; margin-left:2px}
 .chg{width:96px; flex:0 0 auto; text-align:right; font-variant-numeric:tabular-nums; font-size:12.5px}
 .chg .d{display:inline}
@@ -267,6 +267,12 @@ footer b{color:var(--ink2)}
 .note{margin-top:10px; padding:10px 12px; border:1px dashed var(--line2); border-radius:9px; color:var(--ink2); background:var(--panel)}
 
 /* ---------- RWD ---------- */
+@media(max-width:1080px){
+  .topbar{flex-wrap:wrap; height:auto; padding-top:10px; padding-bottom:10px; gap:10px 14px}
+  .rates{order:9; flex:1 1 100%; margin:0; gap:6px}
+  .rate{flex:1 1 0; min-width:0; padding:5px 4px; text-align:center; overflow:hidden}
+}
+@media(max-width:480px){ .rate{font-size:12.5px} .rate b{font-size:17px} .rate .cur{display:none} .rate small{font-size:10.5px} }
 @media(max-width:860px){
   /* 手機頁首不用模糊（捲動時每一格畫面都要重算，iPhone 會掉幀），改成不透明底色，看起來幾乎一樣 */
   header{-webkit-backdrop-filter:none; backdrop-filter:none; background:#0a0e13}
@@ -328,11 +334,10 @@ footer b{color:var(--ink2)}
   .sheethead button{margin-left:auto; height:40px; padding:0 20px; border-radius:8px; border:0; background:var(--accent); color:#fff; font:600 14px var(--sans); cursor:pointer}
   body.sheet .backdrop{display:block; position:fixed; inset:0; z-index:55; background:rgba(0,0,0,.45)}
 }
-/* 窄螢幕放不下聯盟＋匯率＋「分類・範圍・排序」時（JS 實際量，見 fitFbtn）：預設文字改成「篩選」 */
+/* 窄螢幕放不下聯盟＋「分類・範圍・排序」時（JS 實際量，見 fitFbtn）：預設文字改成「篩選」 */
 .fbtn.short{padding:0 10px; flex-shrink:0; min-width:0} .fbtn.short #fbl{font-size:0} .fbtn.short #fbl::after{content:"篩選"; font-size:13px}
 @media(max-width:720px){
   .pastehint{display:none}
-  .lrate{display:inline-flex}
   .controls{gap:8px}
   .pills{display:flex; flex:1 1 100%} .pills button{flex:1; height:40px; padding:0 6px}
   select.sort{flex:1; height:40px} .grpchk{height:40px}
@@ -346,7 +351,6 @@ footer b{color:var(--ink2)}
   .nm>span{display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
   .price{width:auto; margin-left:auto}
   .chg{width:80px}
-  .meta .hidem{display:none}
   .brand{font-size:17px}
   /* 觸控目標 ≥40px（WCAG 2.5.5 建議 44px） */
   .gameswitch a{display:inline-flex; align-items:center; min-height:40px}
@@ -355,6 +359,9 @@ footer b{color:var(--ink2)}
   .chg{font-size:13px}
   .chg.uq>div{flex-direction:column; align-items:flex-end; gap:0; line-height:1.35}
 }
+/* 手機頁首第一行：標題、遊戲切換、深淺色要排在同一行，固定頁首才不會太高 */
+@media(max-width:480px){ .topbar{gap:8px} .gameswitch a{padding:7px 10px} .brand{gap:7px; white-space:nowrap} .brand .mark{width:24px; height:24px} }
+@media(max-width:359px){ .brand{font-size:15px} .brand .mark{display:none} }
 </style>
 </head>
 <body>
@@ -364,13 +371,13 @@ footer b{color:var(--ink2)}
       <img class="mark" alt="" src="https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQ3VycmVuY3lNb2RWYWx1ZXMiLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/2986e220b3/CurrencyModValues.png">
       <span>台服通貨 <b>POE2</b></span>
     </a>
+    <div class="rates" id="rates" aria-label="通貨匯率"></div>
     <div class="spacer"></div>
     <nav class="gameswitch" aria-label="遊戲切換">
       <a href="../">POE1</a>
       <a href="./" class="on">POE2</a>
     </nav>
     <div class="meta">
-      <span class="rate hidem"><span id="rateL">1 神聖 ≈ </span><b id="rateEx">—</b><span id="rateU"> 崇高</span> <small id="rateNote"></small><span id="rateCh"></span></span>
       <button class="iconbtn" id="theme" title="深淺色">◐</button>
     </div>
   </div>
@@ -383,7 +390,7 @@ footer b{color:var(--ink2)}
 <main class="wrap app">
   <!-- 左側分類側欄 -->
   <aside class="side">
-    <div class="league"><span class="dot"></span><span id="league">—</span><span class="lrate" id="lrate"></span><button class="fbtn" id="fbtn"><i></i><span id="fbl" data-def>分類・範圍・排序</span></button></div>
+    <div class="league"><span class="dot"></span><span id="league">—</span><button class="fbtn" id="fbtn"><i></i><span id="fbl" data-def>分類・範圍・排序</span></button></div>
     <div class="sidewrap"><button class="sarr l" aria-label="上一組分類" hidden><span>‹</span></button><div class="sidelist" id="side"></div><button class="sarr r" aria-label="更多分類" hidden><span>›</span></button></div>
   </aside>
 
@@ -435,7 +442,7 @@ footer b{color:var(--ink2)}
     </section>
 
     <footer>
-      資料來源：POE2 台服遊戲內通貨交換官方每小時成交摘要（<b>webtw.poecdn.com</b>），每 20 分鐘自動更新。<b>神聖石本位</b>——價格是「掛單賣參考價」——最近 6 個有成交的小時裡，每小時賣家賣到的最高價取中位數（只用實際成交，不跨幣換算）；下排崇高石：崇高石市場有成交就是實際成交價，沒有就以匯率換算並標「≈」（1 神聖 ≈ <span id="rateEx2">—</span> 崇高）。「市場成交」是全部交易對的成交值換算成神聖石（物品↔物品的交易對不算）；混沌石匯率取「混沌石↔神聖石」的最近一次成交，台服混沌市場很小，僅供參考。24 小時內沒成交的物品列出 7 天內最近一次成交，標「幾小時前／幾天前」。<b>傳奇物品</b>不在通貨交換裡，改查台服交易站（<b>pathofexile.tw</b>）的在線掛單：最便宜的最多 10 筆換算成神聖石，去掉最低的 1/5 後取中位數；官方查詢有次數限制，每小時只查 25 件，價格排名前面、價格變動大的優先，其餘一天一次，所以每件都標查詢時間。掛單價不等於成交價，僅供參考。<br>
+      資料來源：POE2 台服遊戲內通貨交換官方每小時成交摘要（<b>webtw.poecdn.com</b>），每 20 分鐘自動更新。<b>神聖石本位</b>——價格是「掛單賣參考價」——最近 6 個有成交的小時裡，每小時賣家賣到的最高價取中位數（只用實際成交，不跨幣換算）；下排崇高石：崇高石市場有成交就是實際成交價，沒有就以匯率換算並標「≈」（1 神聖 ≈ <span id="rateEx2">—</span> 崇高）。「市場成交」是全部交易對的成交值換算成神聖石（物品↔物品的交易對不算）；頁面最上方的三個匯率是各自市場最近一次成交的均價（混沌石換崇高石是兩者直接成交的價格，不是換算）。24 小時內沒成交的物品列出 7 天內最近一次成交，標「幾小時前／幾天前」。<b>傳奇物品</b>不在通貨交換裡，改查台服交易站（<b>pathofexile.tw</b>）的在線掛單：最便宜的最多 10 筆換算成神聖石，去掉最低的 1/5 後取中位數；官方查詢有次數限制，每小時只查 25 件，價格排名前面、價格變動大的優先，其餘一天一次，所以每件都標查詢時間。掛單價不等於成交價，僅供參考。<br>
       分類依官方 trade2 交易站分組；小分類由物品類型細分。漲跌採台股慣例：<span style="color:var(--up)">紅▲漲</span>、<span style="color:var(--down)">綠▼跌</span>。
       <div class="note">物品名稱與圖示取自官方台服交易站，官方資料缺的少數物品用流亡2編年史的譯名。物品敘述取自 <a href="https://poe2db.tw/tw/" target="_blank" rel="noopener">流亡2編年史（poe2db.tw）</a>，內容採 <a href="https://creativecommons.org/licenses/by-nc-sa/3.0/" target="_blank" rel="noopener">CC BY-NC-SA 3.0</a> 授權。</div>
     </footer>
@@ -521,20 +528,22 @@ const chgTxt=v=> v==null? '<span class="d flat" title="成交太少，不計算"
 function paintHead(){
 setTxt('league', T.league||'—');
 // 還沒有神聖↔崇高成交（例如剛開服）：不顯示預設的 100，免得被當成真實匯率；崇高價換算暫用 100，頁尾說明
-const noRate=!T.rateExalted; setTxt('rateL', noRate?'神聖石換崇高石 ':'1 神聖 ≈ '); setTxt('rateEx', noRate?'尚無成交':RATE); $("#rateU").hidden=noRate;
+const noRate=!T.rateExalted;
 setTxt('rateEx2', noRate?'尚無成交':RATE);
-// 混沌石匯率（台服混沌市場很小，只當參考；成交超過 3 小時前變灰）
-const rc=T.rateChaos, chT=rc?`1 神聖石換混沌石：${span(T.chAgo||0)} 成交${T.chAgo?`（${agoTxt(T.chAgo)}）`:''}`:'', chB=rc?`<b class="${(T.chAgo||0)>=3?'stale':''}">${rc}</b>`:'';
-document.getElementById('lrate').innerHTML=noRate?`${DIV}↔${EX} <b>尚無成交</b>`:`1${DIV} = <b>${RATE}</b>${EX}`; /* 手機聯盟列空間不夠，混沌石只放桌面頁首（加了會把篩選鈕擠出畫面）*/
-const rce=document.getElementById('rateCh'); rce.innerHTML=rc?`· ${chB} 混沌`:''; rce.title=chT;
+// 三個匯率都用最近一次成交均價（不是掛單賣參考價）；下面小字是那個時段的成交區間，超過 3 小時沒成交就變灰、改寫幾小時前
+const chaos=byId['Metadata/Items/Currency/CurrencyRerollRare'], CH=curImg('Metadata/Items/Currency/CurrencyRerollRare','混沌石','混'),
+  cx=chaos?.ex?.price, cd=!cx&&T.rateChaos&&T.rateExalted; // 混沌石沒有直接換崇高石的成交時，用兩個神聖石匯率相除並標「≈」
+const rate=(from,to,names,v,ago=0,rng,est)=>{ const old=ago>=3, r=rng&&(rng[0]===rng[1]?fmt(rng[0]):`${fmt(rng[0])}～${fmt(rng[1])}`), warn=rng&&odd(v,rng);
+  return `<div class="rate" title="1 ${names[0]}換${names[1]}：${!v?'7 天內沒有成交':est?'沒有直接成交，用兩者的神聖石匯率相除'+(ago?`（${agoTxt(ago)}）`:''):`${span(ago)} 成交均價${ago?`（${agoTxt(ago)}）`:''}，區間 ${r}${warn?'，'+warn:''}`}">1${from} ${est?'≈':'='} <b class="${old?'stale':''}">${v?fmt(v):'—'}</b>${to}<small class="${old?'old':''}">${!v?'尚無成交':est?`換算${old?'・'+agoTxt(ago):''}`:old?agoTxt(ago):r?`區間 ${r}`:''}</small></div>`; };
+const inv=r=>r&&[1/r[1],1/r[0]];
+document.getElementById('rates').innerHTML=rate(DIV,EX,['神聖石','崇高石'],T.rateExalted,T.exAgo,T.exRange)
+  +rate(DIV,CH,['神聖石','混沌石'],chaos?.div?1/chaos.div:null,chaos?.ago,inv(chaos?.range))
+  +rate(CH,EX,['混沌石','崇高石'],cx||(cd?T.rateExalted/T.rateChaos:null),cx?chaos.ex.ago:Math.max(T.exAgo||0,T.chAgo||0),cx?chaos.ex.range:null,!!cd);
 // 市場總覽：全部交易對的成交值（換成神聖石）
 const mk=T.mkt, me=document.getElementById('mkt');
 me.innerHTML=!mk?'':`<span title="最新一小時（${span(0)}）全部交易對的成交值，換算成神聖石；物品↔物品的交易對沒有計價基準，不算">市場成交 近 1 小時 ${mk.n1?`<b>${fmt(mk.h1)}</b>${DIV}（${mk.n1} 個交易對）`:'<b>沒有成交</b>'}</span>`
   +`<span title="最近 24 小時全部交易對的成交值，和前 24 小時比較">24 小時 <b>${fmt(mk.h24)}</b>${DIV} ${chgTxt(mk.d1)}</span>`
   +`<span title="7 天成交值走勢（每 6 小時一點，取每小時平均）">${spark(mk.sp,mk.d1)}</span>`;
-// 頁首匯率區間（同 POE1）
-if(T.exRange){ const [a,b]=T.exRange, rn=`${span(T.exAgo||0)} 成交${T.exAgo?`（${agoTxt(T.exAgo)}）`:''}，區間 ${a===b?fmt(a):fmt(a)+'～'+fmt(b)}`+(odd(RATE,T.exRange)?'，'+odd(RATE,T.exRange):'');
-  setTxt('rateNote', rn); document.querySelectorAll('#rateEx,#lrate b').forEach(e=>e.classList.toggle('stale',(T.exAgo||0)>=3)); /* 匯率超過 3 小時沒更新：數字變灰 */ document.querySelectorAll('.rate,#lrate').forEach(e=>e.title='1 神聖石換崇高石：'+rn); }
 stamp();
 }
 // 資料時間（同 POE1）：T.updated 是該小時的結束時間；官方約整點 20 分發布上一個時段
@@ -804,7 +813,7 @@ $("#side").addEventListener('click',pickCat); $("#sheetcats").addEventListener('
 /* 手機：清單已捲過頭時，切換後回到清單開頭（扣掉固定的標題＋分類列） */
 function toList(){ const sticky=$(".side").getBoundingClientRect(); if(getComputedStyle($(".side")).position!=='sticky'||innerWidth>860) return;
   const y=$("#list").getBoundingClientRect().top-sticky.bottom-8; if(y<0) scrollBy(0,y); }
-document.documentElement.style.setProperty('--hh',$("header").offsetHeight+'px');
+new ResizeObserver(()=>document.documentElement.style.setProperty('--hh',$("header").offsetHeight+'px')).observe($("header")); // 頁首高度會隨寬度、匯率列變
 /* 手機：「篩選・排序」鈕常駐；有非預設條件時亮金點 */
 /* 面板開啟時 .controls 變 fixed，留同高佔位避免清單跳動 */
 const closeSheet=()=>{ document.body.classList.remove('sheet'); $("#ctrlph").style.height=''; toList(); };
@@ -814,7 +823,7 @@ function markDirty(){ const q=$("#q").value.trim(); $("#fbl").textContent=q?`⌕
 // 量的時候用一般內距（13px），縮短後改 10px：邊界附近會提早幾 px 換成「篩選」，當作緩衝不來回跳
 function fitFbtn(){ const b=$("#fbtn"), f=$("#fbl"), def=f.hasAttribute('data-def'); b.classList.remove('short'); if(def&&f.scrollWidth>f.clientWidth+1) b.classList.add('short');
   def? b.setAttribute('aria-label','分類・範圍・排序') : b.removeAttribute('aria-label'); } // 「篩選」是 CSS 產生的，報讀只念完整名稱
-{ const ro=new ResizeObserver(fitFbtn); ['.league','#league','#lrate'].forEach(sel=>ro.observe(document.querySelector(sel))); }
+{ const ro=new ResizeObserver(fitFbtn); ['.league','#league'].forEach(sel=>ro.observe(document.querySelector(sel))); }
 $("#fbtn").addEventListener('click',()=>{ $("#ctrlph").style.height=$(".controls").offsetHeight+12+'px'; document.body.classList.add('sheet'); });
 $("#sheetok").addEventListener('click',closeSheet); $("#backdrop").addEventListener('click',closeSheet);
 $(".controls").addEventListener('input',markDirty); $(".controls").addEventListener('click',()=>setTimeout(markDirty));
