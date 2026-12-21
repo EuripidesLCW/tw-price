@@ -150,6 +150,8 @@ if (budget > 0) {
 
     const all = new Map() // 傳奇名稱 → 分類（同名不同基底只查一次）
     for (const c of items.result) for (const e of c.entries) if (e.flags?.unique && !all.has(e.name)) all.set(e.name, { cat: c.label, base: e.type })
+    // 官方改名或移除的（例：英文名後來有了中文名）：舊名永遠查不到，會一直算「待重查」而停不了追趕模式，刪掉。清單異常短時不刪
+    if (all.size > 100) for (const n of Object.keys(st.items)) if (!all.has(n)) delete st.items[n]
     // 分級看「當下排名」不看固定金額（前期 1 神聖石就很貴，固定門檻會失準）：前 10% 每 3 小時、前 40% 每 12 小時、其餘 24 小時；
     // 上次和前一次價差 ≥30%（實況主帶動、頭目限定裝等）間隔減半。總量仍受每小時 25 次限制，查不完時最逾期的先查
     const ranked = Object.entries(st.items).filter(([, x]) => x.v === METHOD && x.p != null).sort((a, b) => b[1].p - a[1].p)
