@@ -156,7 +156,7 @@ select.sort{height:40px; border-radius:10px; border:1px solid var(--line2); back
 .grp::after{content:""; flex:1; height:1px; background:var(--line)}
 .row{display:flex; align-items:center; gap:14px; padding:12px 14px; border-radius:10px; border:1px solid transparent; cursor:pointer; flex-wrap:wrap}
 .row:hover{background:var(--panel); border-color:var(--line)}
-.tag-age{display:inline-block; margin-left:6px; padding:0 5px; border:1px solid var(--line2); border-radius:4px; font-size:11px; font-weight:400; color:var(--ink3); vertical-align:2px}
+.tag-age{display:inline-block; white-space:nowrap; margin-left:6px; padding:0 5px; border:1px solid var(--line2); border-radius:4px; font-size:11px; font-weight:400; color:var(--ink3); vertical-align:2px}
 /* 量少：價格、走勢淡化（hover 或展開時恢復） */
 .row.thin .price,.row.thin .sparkcell{opacity:.5} .row.thin:hover .price,.row.thin:hover .sparkcell,.row.thin:has(.detail) .price,.row.thin:has(.detail) .sparkcell{opacity:.85}
 .legend .thinlg{opacity:.5; color:var(--gold)}
@@ -164,13 +164,13 @@ select.sort{height:40px; border-radius:10px; border:1px solid var(--line2); back
 .foldrow{text-align:right} .cp.fold{padding:10px 18px}
 .price .p2.exreal{color:var(--exc); font-weight:600} .price .p2.exreal.stale{color:var(--ink3)} .price .p2.gap{color:var(--up)}
 .rate b.stale{color:var(--ink3)}
-.item{flex:1 1 auto; display:flex; align-items:center; gap:11px; min-width:0}
+.item{flex:1 1 0; display:flex; align-items:center; gap:11px; min-width:0}
 .icon{width:36px; height:36px; border-radius:8px; flex:0 0 auto; display:grid; place-items:center; background:
     radial-gradient(circle at 34% 28%, color-mix(in srgb, var(--c,var(--accent)) 45%, transparent), transparent 70%), var(--panel2);
   border:1px solid var(--line); font-size:16px}
 .icon img{width:31px; height:31px; object-fit:contain}
 .nm{min-width:0}
-.nm b{display:block; font-weight:500; font-size:14.5px; color:var(--ink); white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.nm b{display:block; font-weight:500; font-size:14.5px; color:var(--ink); line-height:1.35} /* 太長就折行；.item 固定分配寬度，不會把漲跌擠到下一行 */
 .nm span{font-size:12px; color:var(--ink3)}
 .price{width:140px; flex:0 0 auto; text-align:right; font-variant-numeric:tabular-nums}
 .price .p1{font-size:17px; font-weight:700; color:var(--gold)}
@@ -263,7 +263,11 @@ body.sheet .totop{display:none}
 .tool .tt{font-family:var(--serif); font-size:15px; color:var(--ink)}
 .tool .ts{font-size:12px; color:var(--ink3)}
 .toolbtn{display:inline-flex; align-items:center; gap:6px; min-height:36px; padding:0 14px; border:1px solid var(--accent2); border-radius:9px; background:var(--panel2); color:var(--accent); font-size:13.5px; font-weight:700; white-space:nowrap}
-.toolbtn:hover{background:var(--panel3)} .toolbtn small{font-weight:400; font-size:12px; color:var(--ink2)} .toolbtn.m{display:none}
+.toolbtn:hover{background:var(--panel3)} .toolbtn small{font-weight:400; font-size:12px; color:var(--ink2)} .toolbtn.m,.toolbtn[hidden]{display:none} button.toolbtn{font-family:inherit; cursor:pointer}
+/* 置頂小窗：寬度 400 左右，價格列沿用手機版樣式 */
+.pip{display:flex; flex-direction:column; gap:8px; padding:10px} .pip .rates{order:0; flex:none; margin:0; gap:6px} .pip .nm b.hasdesc{cursor:inherit; text-decoration:none} .pip .rate{flex:1 1 0; min-width:0; padding:5px 4px; text-align:center}
+.pip input{all:unset; box-sizing:border-box; width:100%; height:42px; padding:0 12px; border:1px solid var(--line2); border-radius:9px; background:var(--panel2); color:var(--ink); font-size:14px} .pip input:focus{border-color:var(--accent)}
+.pip .msg{font-size:12.5px; line-height:1.6; color:var(--ink2); padding:0 2px} .pip .msg b{color:var(--ink)} .pip .msg.miss b{color:var(--up)}
 @media(max-width:760px){ .topbar .toolbtn{display:none} .toolbtn.m{display:flex; min-height:44px; margin:0 0 10px} }
 .tool .soon{margin-left:auto; flex:none; white-space:nowrap; font-size:11.5px; color:var(--accent); border:1px solid var(--line2); border-radius:999px; padding:2px 8px}
 footer{border-top:1px solid var(--line); margin-top:26px; padding:18px 0 42px; color:var(--ink3); font-size:12px; line-height:1.7}
@@ -271,12 +275,13 @@ footer b{color:var(--ink2)}
 .note{margin-top:10px; padding:10px 12px; border:1px dashed var(--line2); border-radius:9px; color:var(--ink2); background:var(--panel)}
 
 /* ---------- RWD ---------- */
-@media(max-width:1080px){
+@media(max-width:1240px){
   .topbar{flex-wrap:wrap; height:auto; padding-top:10px; padding-bottom:10px; gap:10px 14px}
   .rates{order:9; flex:1 1 100%; margin:0; gap:6px}
   .rate{flex:1 1 0; min-width:0; padding:5px 4px; text-align:center; overflow:hidden}
 }
 @media(max-width:480px){ .rate{font-size:12.5px} .rate b{font-size:17px} .rate .cur{display:none} .rate small{font-size:10.5px} }
+@media(max-width:1000px){ .row .sparkcell,.listhead .c-spark{display:none} } /* 窄視窗：走勢圖讓位給名稱（明細裡還有） */
 @media(max-width:860px){
   /* 手機頁首不用模糊（捲動時每一格畫面都要重算，iPhone 會掉幀），改成不透明底色，看起來幾乎一樣 */
   header{-webkit-backdrop-filter:none; backdrop-filter:none; background:#0a0e13}
@@ -350,8 +355,6 @@ footer b{color:var(--ink2)}
   .listhead{display:none}
   .row{gap:6px 12px; padding:12px; background:var(--panel); border-color:var(--line); margin-bottom:8px}
   .sparkcell,.vol{display:none}
-  .item{flex:1 1 0}
-  .nm b{white-space:normal; line-height:1.3}
   .nm>span{display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
   .price{width:auto; margin-left:auto}
   .chg{width:80px}
@@ -378,6 +381,7 @@ footer b{color:var(--ink2)}
     <div class="rates" id="rates" aria-label="通貨匯率"></div>
     <div class="spacer"></div>
     <a class="toolbtn" href="filter.html" title="只看要的裝備、依台服價格改分級">🧩 過濾器調整</a>
+    <button type="button" class="toolbtn" id="pipBtn" title="開一個永遠在最上層的小視窗：遊戲裡 Ctrl+C 複製物品，點小窗按 Ctrl+V 就看到價格" hidden>📌 置頂小窗</button>
     <nav class="gameswitch" aria-label="遊戲切換">
       <a href="../">POE1</a>
       <a href="./" class="on">POE2</a>
@@ -443,7 +447,6 @@ footer b{color:var(--ink2)}
 
     <section class="tools">
       <div class="tool"><div class="ti">📋</div><div><div class="tt">PoB 匯入助手</div><div class="ts">複製英文名 / 配裝查價</div></div><span class="soon">即將推出</span></div>
-      <div class="tool"><div class="ti">📌</div><div><div class="tt">置頂小窗 / 桌面小程式</div><div class="ts">遊戲旁浮動查價，免切視窗</div></div><span class="soon">即將推出</span></div>
     </section>
 
     <footer>
@@ -573,9 +576,9 @@ function poll(){ const u0=window.TW_UNIQ?.lastRun;
   loadJs('uniques-poe2.js',()=>loadJs('data-poe2.js',ok=>{ if(!ok) return; lastCheck=Date.now(); const N=window.TW_DATA;
     if(N&&(N.generated!==T.generated||N.updated!==T.updated||window.TW_UNIQ?.lastRun!==u0)){ const newHour=N.updated!==T.updated, top=topRow();
       setData(N); if(!T.cats.some(c=>c.k===curCat)&&!['all','hot'].includes(curCat)) curCat='all'; // 傳奇資料暫時清空（換聯盟）時不要卡在消失的分類
-      paintHead(); renderAll(); flushList(); backTo(top); // 先畫完整份清單，再捲回原本看的那個物品
+      paintHead(); renderAll(); flushList(); backTo(top); pipPaint(); // 先畫完整份清單，再捲回原本看的那個物品
       if(newHour){ const t=$("#toast"); t.textContent=`已更新到 ${span(0)} 的資料`; t.classList.add('show'); setTimeout(()=>t.classList.remove('show'),4000); }
-    } else stamp(); })); }
+    } else { stamp(); pipMsg(); } })); }
 setInterval(poll,120e3);
 document.addEventListener('visibilitychange',()=>{ if(!document.hidden) poll(); });
 paintHead();
@@ -661,9 +664,10 @@ function pxBlock(q,k,it){
 // 明細走勢（參考 poe2scout 的物品歷史）：7 天每小時的成交均價＋成交量，滑鼠移上去／手機點一下看該小時
 // 資料在 hist-poe2.js，頁面開啟時先在背景載入；還沒載入或沒資料時先用 6 小時一點的小圖
 let histTried=0;
+const pip={ids:[], open:null, miss:null}; // 置頂小窗的內容（loadHist 會用到，所以放這裡）
 function loadHist(){ if(histTried===T.generated) return; histTried=T.generated; // 每份資料只載一次
   const sc=document.createElement('script'); sc.src='hist-poe2.js?g='+T.generated;
-  sc.onload=()=>{ sc.remove(); // 只重畫展開中的那一列（整個清單重畫會把使用者剛展開的物品敘述收起來）
+  sc.onload=()=>{ sc.remove(); if(pip.open) pipPaint(); // 只重畫展開中的那一列（整個清單重畫會把使用者剛展開的物品敘述收起來）
     const r=expanded&&document.querySelector(`.row[data-id="${CSS.escape(expanded)}"]`), it=r&&byId[expanded]; if(!it) return;
     const op=r.querySelector('details.descbox')?.open; r.outerHTML=rowHtml(it);
     if(op) document.querySelector(`.row[data-id="${CSS.escape(expanded)}"] details.descbox`)?.setAttribute('open',''); };
@@ -684,7 +688,7 @@ function hchart(id,k,u,sp){ loadHist(); const H=window.TW_HIST, pts=H?.d?.[id]?.
       <i class="hcur"></i><i class="hpt"></i><div class="htip"></div></div>
     <div class="ax"><span>${md(H.u-HN()*3.6e6)}</span><span>價格（線）・成交量（長條）</span><span>${md(H.u)}</span></div></div>`; }
 // 走勢圖互動：找最靠近游標的有成交小時。滑鼠：移出就收；觸控：點一下顯示，點圖以外的地方才收
-{ const off=()=>document.querySelectorAll('.hplot.on').forEach(x=>x.classList.remove('on'));
+function bindChart(list){ const doc=list.ownerDocument, off=()=>doc.querySelectorAll('.hplot.on').forEach(x=>x.classList.remove('on'));
   const show=e=>{ const pl=e.target.closest?.('.hplot'), c=pl?.closest('.hchart'); if(!c) return; const H=window.TW_HIST, pts=H?.d?.[c.dataset.id]?.[c.dataset.k]; if(!pts) return;
     const r=pl.getBoundingClientRect(), x=(e.clientX-r.left)/r.width*100;
     const p=pts.reduce((b,q)=>Math.abs(hx(q[0])-x)<Math.abs(hx(b[0])-x)?q:b), px=hx(p[0]);
@@ -694,10 +698,10 @@ function hchart(id,k,u,sp){ loadHist(); const H=window.TW_HIST, pts=H?.d?.[id]?.
     pl.querySelector('.hcur').style.left=px+'%';
     const tw=tip.offsetWidth/2, W=r.width; tip.style.left=Math.min(Math.max(px/100*W,tw),Math.max(tw,W-tw))+'px'; // 說明框不超出圖的左右
     if(!pl.classList.contains('on')){ off(); pl.classList.add('on'); } };
-  $("#list").addEventListener('pointermove',show); $("#list").addEventListener('pointerdown',show);
-  $("#list").addEventListener('pointerout',e=>{ if(e.pointerType!=='mouse') return; const c=e.target.closest?.('.hplot'); if(c&&!c.contains(e.relatedTarget)) c.classList.remove('on'); });
-  document.addEventListener('pointerdown',e=>{ if(!e.target.closest?.('.hplot')) off(); }); }
-loadHist();
+  list.addEventListener('pointermove',show); list.addEventListener('pointerdown',show);
+  list.addEventListener('pointerout',e=>{ if(e.pointerType!=='mouse') return; const c=e.target.closest?.('.hplot'); if(c&&!c.contains(e.relatedTarget)) c.classList.remove('on'); });
+  doc.addEventListener('pointerdown',e=>{ if(!e.target.closest?.('.hplot')) off(); }); }
+bindChart($("#list")); loadHist();
 // 明細走勢圖（同 POE1）：7 天每 6 小時的成交均價（線往上＝變貴），沒成交的時段留空不連線
 function dspark(sp,u){ sp=sp||[]; const pts=sp.map((v,i)=>[i,v]).filter(p=>p[1]!=null); if(pts.length<2) return '';
   const vs=pts.map(p=>p[1]), lo=Math.min(...vs), hi=Math.max(...vs), n=sp.length-1;
@@ -851,6 +855,7 @@ function setScope(v,keep=true){ if(keep&&v!=='stock') prevScope=v; scope=v; if(k
 let prevScope='all'; // 手機「有人賣」關掉時回到原本的範圍（全部或有成交價）
 $("#stockbtn").addEventListener('click',()=>{ setScope(scope==='stock'?prevScope:'stock'); updateCounts(); markDirty(); save(); toList(); });
 function themeLbl(){ const l=document.documentElement.dataset.theme==='light'; $("#theme").title=$("#theme").ariaLabel=l?'目前淺色，切換為深色':'目前深色，切換為淺色';
+  if(pipWin) pipWin.document.documentElement.dataset.theme=document.documentElement.dataset.theme||'';
   document.querySelector('meta[name="theme-color"]').content=l?'#e9eef3':'#0a0e13'; }
 $("#theme").addEventListener('click',()=>{const h=document.documentElement, l=h.dataset.theme!=='light'; h.dataset.theme=l?'light':''; try{localStorage.setItem('theme',l?'light':'dark')}catch{} themeLbl();});
 themeLbl();
@@ -858,15 +863,16 @@ themeLbl();
 $("#list").addEventListener('click',e=>{const hb=e.target.closest('[data-hot]');
   if(hb){ curHot=hb.dataset.hot; try{localStorage.setItem('hotRange','h'+curHot)}catch{} updateCounts(); renderSide(); renderList(); save(); return; }
   const cb=e.target.closest('[data-copy]');
-  if(cb){ copyText(cb.dataset.copy).then(()=>{ cb.textContent='已複製 ✓'; cb.classList.add('ok'); setTimeout(()=>{cb.textContent='複製'; cb.classList.remove('ok');},1500); }); return; }
+  if(cb){ copyBtn(cb); return; }
   if(e.target.closest('[data-fold]')){ const id=e.target.closest('.row').dataset.id; expanded=null; swapRow(id); const el=document.querySelector(`.row[data-id="${CSS.escape(id)}"]`); if(el&&el.getBoundingClientRect().top<0) el.scrollIntoView({block:'center'}); return; }
   if(e.target.closest('.detail')) return; // 在明細裡選字不收起
   const row=e.target.closest('.row'); if(!row)return; const prev=expanded; expanded=expanded===row.dataset.id?null:row.dataset.id; swapRow(prev); if(expanded) swapRow(expanded);});
 // 點清單以外的地方收起明細（同 POE1）
 document.addEventListener('click',e=>{ if(expanded&&!e.target.closest('.row')){ const id=expanded; expanded=null; swapRow(id); } });
+const copyBtn=(cb,w)=>copyText(cb.dataset.copy,w).then(()=>{ cb.textContent='已複製 ✓'; cb.classList.add('ok'); setTimeout(()=>{cb.textContent='複製'; cb.classList.remove('ok');},1500); });
 // 複製到剪貼簿；不支援時改用舊方法
-function copyText(t){ if(navigator.clipboard?.writeText) return navigator.clipboard.writeText(t).catch(legacy); return Promise.resolve(legacy());
-  function legacy(){ const a=document.createElement('textarea'); a.value=t; a.style.cssText='position:fixed;opacity:0'; document.body.append(a); a.select(); document.execCommand('copy'); a.remove(); } }
+function copyText(t,w=window){ if(w.navigator.clipboard?.writeText) return w.navigator.clipboard.writeText(t).catch(legacy); return Promise.resolve(legacy());
+  function legacy(){ const d=w.document, a=d.createElement('textarea'); a.value=t; a.style.cssText='position:fixed;opacity:0'; d.body.append(a); a.select(); d.execCommand('copy'); a.remove(); } }
 // 「/」快速搜尋（GitHub、YouTube 等慣例）；在搜尋框按 Esc 清除
 document.addEventListener('keydown',e=>{
   if(e.key==='/'&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName)){ e.preventDefault(); $("#q").focus(); $("#q").select(); }
@@ -888,8 +894,9 @@ function showItem(it){
   if(el){ el.classList.add('justcopied'); el.scrollIntoView({block:'center'}); setTimeout(()=>el.classList.remove('justcopied'),1400); }
 }
 // 查不到：收起上一個物品、清單改搜這個名稱（顯示查無結果），捲回頂端並跳提示，避免把上一個物品的價格看成這個的
-function noPrice(t){ const nm=String(t).split(/\r?\n/).map(l=>l.trim()).find(l=>l&&!/^[^:：]{1,12}[:：]\s/.test(l))??'這個物品';
-  const msg=/^\s*(稀有度|Rarity)\s*[:：]\s*(傳奇|Unique)/m.test(t)?'傳奇物品還沒查到價格（交易站查詢有次數限制，每小時約查 40 次，全部輪一遍要一兩天）':'7 天內沒有成交紀錄（沒人交易，或不是通貨交換的物品）';
+const missOf=t=>[String(t).split(/\r?\n/).map(l=>l.trim()).find(l=>l&&!/^[^:：]{1,12}[:：]\s/.test(l))??'這個物品',
+  /^\s*(稀有度|Rarity)\s*[:：]\s*(傳奇|Unique)/m.test(t)?'傳奇物品還沒查到價格（交易站查詢有次數限制，每小時約查 40 次，全部輪一遍要一兩天）':'7 天內沒有成交紀錄（沒人交易，或不是通貨交換的物品）'];
+function noPrice(t){ const [nm,msg]=missOf(t);
   $("#clip").classList.add('miss'); $("#clip").innerHTML=`<b>${escH(nm)}</b>　${msg}`;
   expanded=null; if(nm!=='這個物品'){ $("#q").value=nm; $("#clr").style.display='block'; } updateCounts(); renderSide(); renderList(); markDirty(); save(); scrollTo(0,0);
   const ts=$("#toast"); ts.textContent=`「${nm}」${msg}`; ts.classList.add('show'); clearTimeout(noPrice.t); noPrice.t=setTimeout(()=>ts.classList.remove('show'),4000); }
@@ -905,6 +912,40 @@ window.addEventListener('paste',e=>{
   if(!hit&&!looksLikeItem(t)) return; // 不是物品就不插手，一般的貼上照常
   e.preventDefault(); if(hit) showItem(hit); else noPrice(t);
 });
+// ---- 置頂小窗 ----
+// 瀏覽器的 Document Picture-in-Picture（電腦版 Chrome／Edge 116+）：永遠在最上層。網頁讀不到背景的剪貼簿，要點一下小窗再 Ctrl+V
+// 價格列、明細、匯率都沿用主頁的畫法；主頁關掉小窗也會關
+var pipWin=null; // var：themeLbl() 在這行之前就會執行
+const pipHit=q=>{ q=q.trim().toLowerCase(); if(!q) return []; const s=d=>[d.n,d.en].some(x=>x?.toLowerCase()===q)?0:[d.n,d.en].some(x=>x?.toLowerCase().startsWith(q))?1:2;
+  return DATA.filter(d=>[d.n,d.en,d.bt].some(x=>x?.toLowerCase().includes(q))).sort((a,b)=>s(a)-s(b)).slice(0,8).map(d=>d.id); };
+function pipMsg(){ if(!pipWin) return; const m=pipWin.document.getElementById('pmsg'), old=(Date.now()-T.updated)/6e4>150, when=`資料時間 ${span(0)}${old?'，<span class="warn">⚠ 可能已過時</span>':''}`;
+  m.classList.toggle('miss',!!pip.miss);
+  m.innerHTML=pip.miss?`<b>${escH(pip.miss[0])}</b>　${pip.miss[1]}`:pip.ids.length?when:`遊戲裡 <b>Ctrl+C</b> 複製物品 → 點一下這裡 → <b>Ctrl+V</b><br>${when}`; }
+function pipPaint(){ if(!pipWin) return; const d=pipWin.document, L=d.getElementById('plist'), keep=expanded, y=d.scrollingElement.scrollTop, op=L.querySelector('details.descbox')?.open;
+  d.getElementById('prates').innerHTML=$("#rates").innerHTML; pipMsg();
+  expanded=pip.open; try{ L.innerHTML=pip.ids.map(i=>byId[i]).filter(Boolean).map(rowHtml).join(''); }finally{ expanded=keep; }
+  if(op) L.querySelector('details.descbox')?.setAttribute('open',''); d.scrollingElement.scrollTop=y; } // 更新價格時，看到一半的詞綴不收起、不跳動
+async function openPip(){ if(pipWin){ pipWin.focus(); return; } if(pip.busy) return; pip.busy=true;
+  let w; try{ w=await documentPictureInPicture.requestWindow({width:400,height:520}); }finally{ pip.busy=false; }
+  const d=w.document; pipWin=w;
+  document.querySelectorAll('style').forEach(s=>d.head.append(s.cloneNode(true)));
+  d.documentElement.lang='zh-Hant'; d.documentElement.dataset.theme=document.documentElement.dataset.theme||''; d.title='台服通貨 POE2';
+  d.body.innerHTML='<div class="pip"><div class="rates" id="prates"></div><input id="pq" type="text" placeholder="輸入名稱，或按 Ctrl+V 貼上物品" aria-label="查價" autocomplete="off" spellcheck="false"><div class="msg" id="pmsg" role="status" aria-live="polite"></div><div id="plist"></div></div>';
+  const q=d.getElementById('pq'), set=(ids,open=null,miss=null)=>{ d.querySelector('details.descbox')?.removeAttribute('open'); Object.assign(pip,{ids,open,miss}); pipPaint(); d.scrollingElement.scrollTop=0; };
+  q.addEventListener('input',()=>{ const v=q.value.trim(), ids=pipHit(v); set(ids,null,v&&!ids.length?[v,'找不到，7 天內沒有成交紀錄的物品不會列出']:null); });
+  w.addEventListener('paste',e=>{ const t=e.clipboardData?.getData('text')||'', it=itemFromText(t); if(!it&&!looksLikeItem(t)) return; // 一般文字照常貼進搜尋框
+    e.preventDefault(); const miss=it?null:missOf(t); q.value=it?it.n:miss[0]; q.select(); set(it?[it.id]:[],it?.id,miss); });
+  // 點回小窗就能直接貼上或打字：全選舊名稱；不捲動（否則會點到別的按鈕）；點的就是搜尋框時，點擊會清掉全選，要再選一次
+  let fresh=false; w.addEventListener('focus',()=>{ fresh=true; q.focus({preventScroll:true}); q.select(); });
+  d.addEventListener('click',e=>{ if(fresh&&e.target===q) q.select(); fresh=false; }); q.addEventListener('input',()=>{ fresh=false; });
+  bindChart(d.getElementById('plist'));
+  d.getElementById('plist').addEventListener('click',e=>{ const cb=e.target.closest('[data-copy]'); if(cb){ copyBtn(cb,w); return; }
+    const row=e.target.closest('.row'); if(!row||(e.target.closest('.detail')&&!e.target.closest('[data-fold]'))) return;
+    pip.open=pip.open===row.dataset.id?null:row.dataset.id; pipPaint(); });
+  w.addEventListener('pagehide',()=>{ if(pipWin!==w) return; pipWin=null; Object.assign(pip,{ids:[],open:null,miss:null}); });
+  pipPaint(); q.focus(); }
+if('documentPictureInPicture' in window){ $("#pipBtn").hidden=false;
+  $("#pipBtn").addEventListener('click',()=>openPip().catch(e=>{ const t=$("#toast"); t.textContent='無法開啟置頂小窗：'+e.message; t.classList.add('show'); setTimeout(()=>t.classList.remove('show'),4000); })); }
 /* 狀態存在網址 hash：返回上一頁不會丟設定，也能直接分享／加書籤 */
 function save(){ const h=new URLSearchParams();
   if(curCat!=='all')h.set('cat',curCat); if(scope!=='all')h.set('scope',scope); if(sortKey!=='game')h.set('sort',sortKey);
