@@ -259,10 +259,12 @@ body.sheet .totop{display:none}
 /* ---------- 工具卡 / footer ---------- */
 .tools{display:flex; gap:10px; flex-wrap:wrap; margin:26px 0 8px}
 .tool{flex:1; min-width:210px; display:flex; gap:12px; align-items:center; padding:14px; border:1px solid var(--line); border-radius:12px; background:var(--panel)}
+.tools a.tool{border-color:var(--accent2)} .tools a.tool:hover{background:var(--panel2)}
 .tool .ti{width:40px; height:40px; border-radius:10px; display:grid; place-items:center; font-size:20px; background:var(--panel2); border:1px solid var(--line)}
 .tool .tt{font-family:var(--serif); font-size:15px; color:var(--ink)}
 .tool .ts{font-size:12px; color:var(--ink3)}
-.tool .soon{margin-left:auto; font-size:11.5px; color:var(--accent); border:1px solid var(--line2); border-radius:999px; padding:2px 8px}
+.flink{display:inline-block; font-size:13px; color:var(--ink2); padding:4px 2px 8px} .flink b{color:var(--accent)} .flink:hover{color:var(--accent)}
+.tool .soon{margin-left:auto; flex:none; white-space:nowrap; font-size:11.5px; color:var(--accent); border:1px solid var(--line2); border-radius:999px; padding:2px 8px}
 footer{border-top:1px solid var(--line); margin-top:26px; padding:18px 0 42px; color:var(--ink3); font-size:12px; line-height:1.7}
 footer b{color:var(--ink2)}
 .note{margin-top:10px; padding:10px 12px; border:1px dashed var(--line2); border-radius:9px; color:var(--ink2); background:var(--panel)}
@@ -424,6 +426,7 @@ footer b{color:var(--ink2)}
     </div>
 
 
+    <a class="flink" href="filter.html">🧩 <b>過濾器調整</b>　只看要的裝備、依台服價格改分級 →</a>
     <div class="stamp" id="stamp"></div>
     <div class="mkt" id="mkt"></div>
     <div class="legend">價格＝掛單賣參考價 · <span class="stale">灰色</span><span class="tag-age">幾小時前</span> 不是最新一小時的成交 · <span class="thinlg">淡色</span> 只有 1 小時有成交，僅供參考 · <span style="color:var(--up)">紅▲漲</span> <span style="color:var(--down)">綠▼跌</span></div>
@@ -437,7 +440,7 @@ footer b{color:var(--ink2)}
     <div id="list"></div>
 
     <section class="tools">
-      <div class="tool"><div class="ti">🧩</div><div><div class="tt">POE2 價格過濾器</div><div class="ts">依即時價產生遊戲 loot filter</div></div><span class="soon">即將推出</span></div>
+      <a class="tool" href="filter.html"><div class="ti">🧩</div><div><div class="tt">過濾器調整</div><div class="ts">只看要的裝備，依台服價格改分級</div></div><span class="soon">開啟 →</span></a>
       <div class="tool"><div class="ti">📋</div><div><div class="tt">PoB 匯入助手</div><div class="ts">複製英文名 / 配裝查價</div></div><span class="soon">即將推出</span></div>
       <div class="tool"><div class="ti">📌</div><div><div class="tt">置頂小窗 / 桌面小程式</div><div class="ts">遊戲旁浮動查價，免切視窗</div></div><span class="soon">即將推出</span></div>
     </section>

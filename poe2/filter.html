@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>過濾器調整 · 台服 POE2</title>
+<link rel="icon" type="image/png" href="https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQ3VycmVuY3lNb2RWYWx1ZXMiLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/2986e220b3/CurrencyModValues.png">
+<meta name="theme-color" content="#0a0e13">
+<meta name="description" content="上傳你的 POE2 物品過濾器，勾選只想看的武器與防具，並依台服成交價調整分級。檔案只在瀏覽器處理。">
+<script>try{if(localStorage.getItem('theme')==='light')document.documentElement.dataset.theme='light'}catch{}</script>
+<style>
+:root{
+  --bg:#0a0e13; --bg2:#0d141d; --panel:#111a24; --panel2:#16202c; --panel3:#1b2735;
+  --line:rgba(120,170,210,.13); --line2:rgba(120,170,210,.26);
+  --ink:#dce7f1; --ink2:#9db2c6; --ink3:#7a8ea2;
+  --accent:#4fb6d8; --accent2:#2f8fb2; --glow:rgba(79,182,216,.20);
+  --gold:#d8b45a;                       /* 神聖石計價 */
+  --exc:#9cc4e4;                        /* 崇高石計價（銀藍，與金色一眼區分） */
+  --up:#ee6b5e; --down:#4fc98a;   /* 台灣慣例：紅漲綠跌（同 POE1） */
+  --radius:12px; --maxw:1240px;
+  --serif:"Iowan Old Style","Palatino Linotype","Noto Serif TC",Georgia,serif;
+  --sans:"Inter","Segoe UI","Noto Sans TC",system-ui,sans-serif;
+}
+html[data-theme="light"]{
+  --bg:#e9eef3; --bg2:#eef3f8; --panel:#f7fafd; --panel2:#eef4f9; --panel3:#e5edf4;
+  --line:rgba(40,80,110,.16); --line2:rgba(40,80,110,.28);
+  --ink:#16222e; --ink2:#3e5163; --ink3:#55697d;
+  --accent:#1f84a8; --accent2:#2f8fb2; --glow:rgba(31,132,168,.14);
+  --gold:#7d5c12; --exc:#25608a;
+  --up:#c0321f; --down:#0e7443;
+}
+
+[hidden]{display:none!important}
+*{box-sizing:border-box}
+body{margin:0; font:15px/1.6 var(--sans); color:var(--ink); background:radial-gradient(1200px 520px at 15% -8%, var(--bg2), transparent 55%), var(--bg); min-height:100vh; -webkit-font-smoothing:antialiased}
+a{color:var(--accent)}
+button,input{font:inherit}
+:focus-visible{outline:2px solid var(--accent); outline-offset:2px}
+.wrap{max-width:920px; margin:0 auto; padding:0 18px}
+header{border-bottom:1px solid var(--line)}
+.topbar{display:flex; align-items:center; gap:12px; height:60px}
+.brand{display:flex; align-items:center; gap:10px; font-family:var(--serif); font-size:19px; color:var(--ink); text-decoration:none; white-space:nowrap}
+.brand img{width:26px; height:26px} .brand b{color:var(--accent); font-weight:600}
+.back{margin-left:auto; font-size:14px; text-decoration:none; padding:9px 0}
+h1{font:600 26px/1.3 var(--serif); margin:26px 0 4px}
+.lead{margin:0 0 20px; color:var(--ink2); max-width:44em}
+.step{border:1px solid var(--line); border-radius:var(--radius); background:var(--panel); padding:16px 18px; margin-bottom:14px}
+.step h2{font-size:16px; margin:0 0 2px; font-weight:700}
+.step h2 i{font:600 15px var(--serif); color:var(--accent); margin-right:8px}
+.hint{font-size:13px; color:var(--ink3); margin:0 0 12px}
+.drop{display:flex; flex-wrap:wrap; align-items:center; gap:4px 14px; padding:14px 16px; border:1.5px dashed var(--line2); border-radius:10px; background:var(--bg2); cursor:pointer}
+.drop:hover,.drop.over,.drop:focus-within{border-color:var(--accent)}
+.drop input{position:absolute; opacity:0; width:1px; height:1px}
+.drop .b{background:var(--accent); color:#06121a; font-weight:700; border-radius:8px; padding:8px 16px}
+.drop .f{color:var(--ink2); overflow-wrap:anywhere; flex:1 1 200px} .drop.has .f{color:var(--ink); font-weight:600}
+.path{font-size:13px; color:var(--ink3); margin:10px 0 0} code{background:var(--panel3); color:var(--ink2); padding:1px 6px; border-radius:5px; overflow-wrap:anywhere}
+fieldset{border:0; padding:0; margin:0 0 12px; min-width:0} fieldset:last-child{margin:0}
+legend{padding:0; font-size:13.5px; color:var(--ink2); margin-bottom:6px} legend span{color:var(--ink3); font-size:12.5px; margin-left:8px}
+.chips{display:flex; flex-wrap:wrap; gap:7px}
+.chip{position:relative; display:inline-flex; align-items:center; min-height:38px; padding:0 13px; border:1px solid var(--line2); border-radius:9px; font-size:14px; color:var(--ink2); background:var(--bg2); cursor:pointer; user-select:none}
+.chip input{position:absolute; opacity:0; inset:0; margin:0; cursor:pointer}
+.chip:hover{color:var(--ink); border-color:var(--accent2)} .chip:has(:focus-visible){outline:2px solid var(--accent); outline-offset:2px}
+.chip:has(:checked){background:var(--accent); border-color:var(--accent); color:#06121a; font-weight:700}
+.sw{display:flex; align-items:center; gap:10px; cursor:pointer; min-height:40px} .sw input{width:18px; height:18px; accent-color:var(--accent)}
+.err{border-color:var(--up); color:var(--up)}
+.out{position:sticky; bottom:10px; z-index:5; display:flex; flex-wrap:wrap; align-items:center; gap:8px 16px; padding:12px 16px; border:1px solid var(--accent2); border-radius:var(--radius); background:var(--panel2); box-shadow:0 10px 30px rgba(0,0,0,.35)}
+.out .t{flex:1 1 240px; font-size:14px} .out .t small{display:block; color:var(--ink3); font-size:12.5px}
+.out button{border:0; border-radius:9px; min-height:42px; padding:0 20px; background:var(--accent); color:#06121a; font-weight:700; cursor:pointer} .out button:disabled{opacity:.4; cursor:not-allowed}
+h3{font-size:15px; margin:18px 0 6px} h3 small{color:var(--ink3); font-weight:400; margin-left:8px} h3.up{color:var(--up)} h3.dn{color:var(--down)}
+.c{display:grid; grid-template-columns:22px 34px minmax(120px,1fr) minmax(0,300px) 16px minmax(0,300px); align-items:center; gap:4px 12px; padding:10px 0; border-top:1px solid var(--line); cursor:pointer}
+.c input{width:18px; height:18px; accent-color:var(--accent)} .c img{width:32px; height:32px; object-fit:contain}
+.c .n{line-height:1.35} .c .n b{font-weight:600} .c .n small{display:block; color:var(--gold); font-size:13px} .c .n small i{color:var(--ink3); font-style:normal; display:block}
+.c.off .n,.c.off .l{opacity:.45} .arr{color:var(--ink3)}
+.g{display:block; background:#0b0c0d; border-radius:6px; padding:6px; text-align:center; overflow:hidden}
+.g span{display:inline-block; max-width:100%; padding:1px 9px; border:2px solid transparent; line-height:1.35; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; vertical-align:bottom}
+.l small{display:block; font-size:12px; color:var(--ink3); text-align:center; margin-top:3px} .bm{display:inline-block; width:4px; height:11px; border-radius:2px; vertical-align:-1px; margin:0 3px 0 6px; box-shadow:0 0 0 1px var(--line2)}
+details{font-size:13px; color:var(--ink2); margin-top:12px} summary{cursor:pointer; padding:6px 0; color:var(--ink3)} details p{margin:4px 0}
+footer{color:var(--ink3); font-size:12.5px; padding:22px 0 40px}
+@media(max-width:720px){
+  h1{font-size:23px; margin-top:18px} .step{padding:14px}
+  .c{grid-template-columns:22px 34px minmax(0,1fr); padding:12px 0} .c .n{grid-column:3} .c .l{grid-column:1/-1; display:grid; grid-template-columns:minmax(0,1fr) 124px; align-items:center; gap:8px} .l small{text-align:left; margin:0} .arr{display:none}
+  .out button{width:100%}
+}
+</style>
+</head>
+<body>
+<header><div class="wrap topbar"><a class="brand" href="./"><img alt="" src="https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQ3VycmVuY3lNb2RWYWx1ZXMiLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/2986e220b3/CurrencyModValues.png"><span>台服通貨 <b>POE2</b></span></a><a class="back" href="./">← 回價格表</a></div></header>
+<main class="wrap">
+  <h1>過濾器調整</h1>
+  <p class="lead">選你正在用的過濾器（例如 FilterBlade 下載的），勾好要看的裝備就能下載。原本的內容不會改，檔案也不會離開你的電腦。</p>
+
+  <section class="step">
+    <h2><i>1</i>選過濾器檔案</h2>
+    <label class="drop" id="drop"><input type="file" id="file" accept=".filter,text/plain"><span class="b">選擇檔案</span><span class="f" id="fname">或把 .filter 檔拖到這裡</span></label>
+    <p class="path">位置：<code>文件\My Games\Path of Exile 2</code>　還沒有？先到 <a href="https://www.filterblade.xyz/?game=Poe2" target="_blank" rel="noopener">FilterBlade ↗</a> 下載一份</p>
+  </section>
+
+  <section class="step">
+    <h2><i>2</i>只看我要的裝備</h2>
+    <p class="hint">勾了就只顯示勾選的，其他普通、魔法、稀有的會隱藏；整排都不勾＝不篩選。傳奇、飾品、通貨不受影響。</p>
+    <div id="gear"></div>
+  </section>
+
+  <section class="step">
+    <h2><i>3</i>依台服價格調整通貨等物品</h2>
+    <label class="sw"><input type="checkbox" id="price" checked><span>台服價格和過濾器分級差很多的，改得更醒目或較不起眼</span></label>
+    <div id="popt"><fieldset><legend>差幾倍才調整<span id="ptime"></span></legend><div class="chips" id="ratio"></div></fieldset></div>
+    <div id="list"></div>
+  </section>
+  <div class="step err" id="err" role="alert" hidden></div>
+  <div class="out" aria-live="polite"><div class="t" id="sum"></div><button type="button" id="save" disabled>下載過濾器</button></div>
+  <footer>價格取自台服遊戲內通貨交換的成交紀錄。裝備類型名稱取自 <a href="https://poe2db.tw/tw/" target="_blank" rel="noopener">流亡2編年史</a>。本頁與 FilterBlade、NeverSink 無關，只在你的檔案最上面加規則。</footer>
+</main>
+<script>{const t=Math.floor(Date.now()/6e4); document.write('<script src="data-poe2.js?t='+t+'"><\/script><script src="filter.js?t='+t+'"><\/script>')}</script>
+<script>
+const $=id=>document.getElementById(id), T=window.TW_DATA, F=poe2Filter;
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>`&#${c.charCodeAt(0)};`);
+let cur=null, last=null, keep=[], ratio=F.RATIO;
+// 裝備勾選記在瀏覽器：價格更新時要重做一次，不必重勾
+let gear={weapons:[],offhand:[],def:[]}; try{ const g=JSON.parse(localStorage.getItem('poe2-gear')); for(const k in gear) if(Array.isArray(g?.[k])) gear[k]=g[k]; }catch{}
+$('gear').innerHTML=[['weapons','武器',F.WEAPONS],['def','胸甲、頭盔、手套、鞋子',F.DEF],['offhand','盾、法器、箭袋',F.OFFHAND]].map(([k,l,a])=>`<fieldset><legend>${l}<span data-s="${k}"></span></legend><div class="chips">${a.map(([v,n])=>`<label class="chip"><input type="checkbox" data-g="${k}" value="${v}"${gear[k].includes(v)?' checked':''}>${n}</label>`).join('')}</div></fieldset>`).join('');
+const gearTxt=()=>document.querySelectorAll('[data-s]').forEach(e=>{ const n=gear[e.dataset.s].length; e.textContent=n?`只顯示勾選的 ${n} 種`:'不篩選，全部照原本'; });
+$('gear').onchange=e=>{ const k=e.target.dataset.g; gear[k]=[...$('gear').querySelectorAll(`[data-g="${k}"]:checked`)].map(x=>x.value); try{localStorage.setItem('poe2-gear',JSON.stringify(gear))}catch{} gearTxt(); run(); };
+$('ratio').innerHTML=[3,5,10].map(n=>`<label class="chip"><input type="radio" name="r" value="${n}"${n===ratio?' checked':''}>${n} 倍</label>`).join('');
+$('ratio').onchange=e=>{ ratio=+e.target.value; run(); };
+$('price').onchange=()=>{ $('popt').hidden=!$('price').checked; run(); };
+{ const d=new Date(T?.updated||0), h=x=>String(x.getHours()).padStart(2,'0')+':00'; if(T?.updated) $('ptime').textContent=`${d.getMonth()+1}/${d.getDate()} ${h(d)} 前的台服成交價`; }
+
+const RX=T?.rateExalted, num=n=>n>=100?Math.round(n).toLocaleString():n>=10?n.toFixed(1):n>=0.1?n.toFixed(2):n.toPrecision(2);
+const fmt=v=>v>=RX*0.1?num(v/RX)+' 神聖石':num(v)+' 崇高石';
+const nums=l=>(l||'').split(' ').slice(1).map(Number), rgba=(l,d)=>{ const v=nums(l); return v.length>=3?`rgba(${v[0]},${v[1]},${v[2]},${(v[3]??255)/255})`:d; };
+const CN={Red:'紅',Green:'綠',Blue:'藍',Brown:'棕',White:'白',Yellow:'黃',Cyan:'青',Grey:'灰',Orange:'橘',Pink:'粉紅',Purple:'紫'};
+// 掉在地上的樣子（字級依比例縮小，顏色照過濾器）
+function look(s,name,cap){ const st=s.style, fs=Math.max(12,Math.min(20,(nums(st.SetFontSize)[0]||32)*.42)), c=(st.PlayEffect||'').split(' ')[1], snd=st.PlayAlertSound||st.PlayAlertSoundPositional||st.CustomAlertSound||st.CustomAlertSoundOptional;
+  return `<div class="l"><span class="g"><span style="color:${rgba(st.SetTextColor,'rgb(170,158,130)')};background:${rgba(st.SetBackgroundColor,'rgba(0,0,0,.75)')};border-color:${rgba(st.SetBorderColor,'transparent')};font-size:${fs}px">${esc(name)}</span></span><small>${cap}${c?`<span class="bm" style="background:${esc(c.toLowerCase())}"></span>${CN[c]||esc(c)}光柱`:''}${snd?'・音效':''}</small></div>`; }
+const row=c=>`<label class="c${c.kept?' off':''}"><input type="checkbox" data-en="${esc(c.item.en)}"${c.kept?'':' checked'} aria-label="套用 ${esc(c.item.n)}"><img src="${esc(c.item.img||'')}" alt="" loading="lazy"><div class="n"><b>${esc(c.item.n)}</b><small>${fmt(c.value)} <i>24h 成交 ${c.vol.toLocaleString()}</i></small></div>${look(c.from,c.item.n,'原本')}<span class="arr">→</span>${look(c.to,c.item.n,'調整後')}</label>`;
+function run(){
+  $('err').hidden=true; const usePrice=$('price').checked, hasGear=Object.values(gear).some(a=>a.length);
+  if(!cur){ $('list').innerHTML=''; $('save').disabled=true; $('sum').innerHTML='先選過濾器檔案'+(hasGear?'<small>裝備勾選已記住</small>':''); return; }
+  try{ last=F(T||{items:[]},cur.text,{gear,ratio,keep,price:usePrice}); }catch(e){ last=null; $('err').textContent=e.message; $('err').hidden=false; $('list').innerHTML=''; $('save').disabled=true; $('sum').textContent='無法處理這個檔案'; return; }
+  const r=last, up=r.changes.filter(c=>c.up), dn=r.changes.filter(c=>!c.up), open=$('list').querySelector('details')?.open;
+  $('list').innerHTML=!usePrice?'':(up.length?`<h3 class="up">改得更醒目<small>${up.length} 種，台服比過濾器的分級貴</small></h3>${up.map(row).join('')}`:'')+(dn.length?`<h3 class="dn">改得較不起眼<small>${dn.length} 種，不會隱藏，只在地圖（區域等級 65 以上）生效</small></h3>${dn.map(row).join('')}`:'')+(r.changes.length?'':'<p class="hint">分級和台服行情相符，不用調整。</p>')
+    +`<details${open?' open':''}><summary>判斷了 ${r.judged} 種物品，為什麼有些沒調整？</summary>${r.guarded.length?`<p>成交太少（24 小時不到 ${F.MIN_VOL} 個）或只是短暫跌價，先不動：${r.guarded.length} 種。</p>`:''}${r.skipped.length?`<p>你的過濾器沒有個別寫到：${r.skipped.map(i=>esc(i.n)).join('、')}。</p>`:''}<p>神聖石、崇高石、混沌石、過濾器已隱藏的、會依疊數改變樣式的都照原本。傳奇未鑑定時只看得到底材，同一底材可能是好幾件傳奇，所以不依價格調整。</p></details>`;
+  if(r.conflict.length){ $('err').textContent=`這個檔案本身就有隱藏「${r.conflict.join('、')}」的規則，勾了也看不到。請改用 FilterBlade 下載的原檔。`; $('err').hidden=false; }
+  $('save').disabled=!r.applied&&!r.gear&&!r.reused;
+  $('sum').innerHTML=(r.gear||r.applied?[r.gear&&'只看勾選的裝備',r.applied&&`調整 ${r.applied} 種物品`].filter(Boolean).join('、'):r.reused?'拿掉上次加的規則':'還沒有要改的：勾選裝備，或開啟價格調整')+(r.reused?'<small>這個檔案調整過，上次加的規則會先拿掉再重做</small>':'<small>放回原資料夾，遊戲裡重新整理過濾器清單後選它</small>'); }
+$('list').addEventListener('change',e=>{ const en=e.target.dataset.en; if(!en) return; keep=e.target.checked?keep.filter(x=>x!==en):[...keep,en]; run(); $('list').querySelector(`[data-en="${CSS.escape(en)}"]`)?.focus(); });
+async function load(f){ if(!f) return; cur={text:await f.text(),name:f.name}; keep=[]; $('fname').textContent=f.name; $('drop').classList.add('has'); run(); }
+$('file').onchange=e=>{ load(e.target.files[0]); e.target.value=''; };
+const dr=$('drop'); dr.ondragover=e=>{ e.preventDefault(); dr.classList.add('over'); }; dr.ondragleave=()=>dr.classList.remove('over'); dr.ondrop=e=>{ e.preventDefault(); dr.classList.remove('over'); load(e.dataTransfer.files[0]); };
+// 檔名加 _tw：不蓋掉原檔，在遊戲清單裡也分得出來
+$('save').onclick=()=>{ if(!last) return; const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([last.text],{type:'text/plain;charset=utf-8'})); a.download=cur.name.replace(/\.filter$/i,'').replace(/_tw$/,'')+'_tw.filter'; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),1e3); };
+gearTxt(); run();
+</script>
+</body>
+</html>
