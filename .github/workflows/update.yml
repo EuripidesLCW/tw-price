@@ -45,11 +45,17 @@ jobs:
           key: tw-cache-${{ github.run_id }}
           restore-keys: tw-cache-
       - run: node price.mjs --no-open
-      # POE2（/poe2/）：台服 API 停擺時只跳過 POE2，沿用 repo 裡上一份 data-poe2.js，不擋 POE1 發布
+      # POE2（/poe2/）：失敗先重試一次；還是失敗就沿用快取裡上一次成功的資料（沒有才用 repo 裡那份），不擋 POE1 發布
       - name: Build POE2 prices
-        run: node poe2/price-poe2.mjs --no-open
+        run: |
+          if node poe2/price-poe2.mjs --no-open || { sleep 20; node poe2/price-poe2.mjs --no-open; }; then
+            mkdir -p poe2/cache/last && cp poe2/data-poe2.js poe2/hist-poe2.js poe2/cache/last/
+          else
+            cp poe2/cache/last/*.js poe2/ || true
+            exit 1
+          fi
         continue-on-error: true
-      # POE2 傳奇物品：查台服交易站（官方有查詢次數限制，由腳本自己控管：每小時最多 25 次、避開 :20–:40 那一輪、
+      # POE2 傳奇物品：查台服交易站（官方有查詢次數限制，由腳本自己控管：每小時最多 50 次、避開 :20–:40 那一輪、
       # 官方使用量到 70% 就停、被擋就停到解封）；失敗就沿用上一份 uniques-poe2.js，不擋發布
       - name: POE2 unique prices
         run: node poe2/uniques-poe2.mjs

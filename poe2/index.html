@@ -749,7 +749,7 @@ function uniqDetail(it){ const x=it.u, U=window.TW_UNIQ||{}, d=new Date(x.t);
     <div><div class="k">即購掛單</div><div class="v">${x.w?'重新查詢中':(x.c||0).toLocaleString()+' 筆'}</div></div>
     <div><div class="k">查詢時間</div><div class="v"><span class="nw">${d.getMonth()+1}/${d.getDate()} ${hm(x.t)}</span><span class="sub">${ckAgo(x.t)}</span></div></div>
     ${x.pp&&x.p?`<div><div class="k">上次查詢</div><div class="v">${fmt(x.pp)}${DIV} ${chgTxt((x.p/x.pp-1)*100)}</div></div>`:''}
-    <div class="wide sub">聯盟：${escH(U.league||'—')}${U.league&&U.league!==T.league?`（交易站還沒開放「${escH(T.league)}」，暫用標準模式的價格）`:''}・各家掛單用的通貨依本頁匯率換算成神聖石</div>
+    <div class="wide sub">聯盟：${escH(U.league||'—')}${U.league==='標準模式'&&U.league!==T.league?`（交易站還沒開放「${escH(T.league)}」，暫用標準模式的價格）`:''}・各家掛單用的通貨依本頁匯率換算成神聖石</div>
     <div class="wide sec"></div>
     <div><div class="k">分類</div><div class="v">傳奇物品 · ${escH(it.group)}</div></div>
     ${uDesc(it)?`<details class="wide descbox"><summary>物品詞綴</summary><div class="dbody">${descHtml(uDesc(it))}</div><div class="src">${uSrc(it,1)}</div></details>`:''}
@@ -792,7 +792,7 @@ function renderList(){ clearTimeout(qTimer); // 貼上查價、換分類等直�
   $("#sort").options[0].text=hotView?'排名順序':'遊戲順序';
   $("#grp").disabled=hotView; $("#grpl").textContent=hotView?'依小分類分組（熱門不分組）':'依小分類分組';
   const tf=t=>new Date(t).toLocaleString('zh-TW',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'});
-  const U=window.TW_UNIQ, uq=!q&&curCat==='Uniques'&&U?`<div class="scopehint">傳奇物品：台服交易站<b>${escH(U.league)}</b>現貨（即刻購買）掛單的最低價與最高價（最高價不算超過參考價 10 倍的，多半是亂開）；每小時約查 40 次，貴的、價格變動大的優先；目前 ${U.items.filter(x=>!x.w).length}／${U.total} 件已查${U.league!==T.league?`<br>交易站還沒開放「${escH(T.league)}」，暫用標準模式的價格，開放後自動切換`:''}</div>`:'';
+  const U=window.TW_UNIQ, uq=!q&&curCat==='Uniques'&&U?`<div class="scopehint">傳奇物品：台服交易站<b>${escH(U.league)}</b>現貨（即刻購買）掛單的最低價與最高價（最高價不算超過參考價 10 倍的，多半是亂開）；每小時約查 40 次，貴的、價格變動大的優先；目前 ${U.items.filter(x=>!x.w).length}／${U.total} 件已查${U.league==='標準模式'&&U.league!==T.league?`<br>交易站還沒開放「${escH(T.league)}」，暫用標準模式的價格，開放後自動切換`:''}</div>`:'';
   const hint=q?`<div class="scopehint">在<b>全部分類</b>找「${esc(q)}」：${r.length} 項</div>`
     : uq? uq : hotView?`<div class="hotbar"><div class="seg">${[['1','近 1 小時'],['24','近 24 小時']].map(([k,l])=>`<button class="${k===curHot?'on':''}" data-hot="${k}">${l}</button>`).join('')}</div><span class="cap">${tf(T.updated-(curHot==='1'?1:24)*3.6e6)}–${tf(T.updated)} 成交總值（神聖石）${hotIds().length>=30?'前 30 名':`排名，共 ${hotIds().length} 項有成交`}</span></div>`:'';
   if(!r.length){ putList(hint+`<div class="empty">${q?`找不到「${esc(q)}」：7 天內沒有成交紀錄的物品不會列出`:'查無結果'}${scope!=='all'?'，可試試範圍「全部」':''}</div>`, []); return; }

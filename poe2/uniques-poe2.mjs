@@ -64,11 +64,13 @@ const now = Date.now()
 
 const st = fs.existsSync(STATE) ? JSON.parse(fs.readFileSync(STATE, 'utf8')) : {}
 st.items ||= {}; st.log ||= []
-// 雲端快取不見（或第一次在 CI 跑）：從 repo 裡的備援 uniques-poe2.js 還原價格，不要輸出空清單
-if (!fs.existsSync(STATE) && fs.existsSync(OUT)) try {
-  const U = Function('const window={};' + fs.readFileSync(OUT, 'utf8') + ';return window.TW_UNIQ')()
-  st.league = U.league; for (const { n, s, ds, ps, w, ...x } of U.items || []) { if (ds === 'pdb') delete x.d; st.items[n] = x } // 部位、編年史說明是輸出時加的，不存進 state
-} catch {}
+// 從 repo 裡的備援 uniques-poe2.js 補回缺的物品（雲端快取不見、資料被清掉時）：同聯盟、同算法才補；已有的、官方已改名移除的（st.gone）不補
+const backup = (() => { try { return Function('const window={};' + fs.readFileSync(OUT, 'utf8') + ';return window.TW_UNIQ')() } catch { return {} } })()
+function mergeBackup() {
+  if (!backup.league || backup.league !== st.league) return
+  for (const { n, s, ds, ps, w, ...x } of backup.items || []) if (!st.items[n] && x.v === METHOD && !st.gone.includes(n)) { if (ds === 'pdb') delete x.d; st.items[n] = x } // 部位、編年史說明是輸出時加的，不存進 state
+}
+st.gone ||= []; st.league ||= backup.league; mergeBackup()
 st.log = st.log.filter(t => now - t < 6 * H)
 for (const x of Object.values(st.items)) if (x.mx > x.p * CAP) delete x.mx // 加上限以前存的最高價：重查
 
@@ -82,6 +84,9 @@ const divOf = new Map(T.items.map(it => [it.n, it.div != null ? it.sell : it.ex 
 function reason() {
   if (st.blockedUntil > now) return `被限制中，${new Date(st.blockedUntil).toISOString()} 前不查`
   if (force) return ''
+  // 通貨價這一輪沒抓成功、沿用舊檔：匯率不能用，聯盟也可能是舊的（2026-12-24 因此把 506 件價格清掉過）
+  // generated＝抓取時間；updated＝成交資料的時段，官方停發時會往回找最多 48 小時
+  if (now - (T.generated || 0) > 2 * H || now - (T.updated || 0) > 6 * H) return '通貨價不是最新的，這一輪不查'
   const m = new Date(now).getUTCMinutes()
   if (m >= 20 && m < 40) return '這一輪是官方新資料的更新，不查（避免拖慢）'
   return ''
@@ -144,8 +149,14 @@ if (budget > 0) {
   let done = 0
   try {
     const [items, stat, lg] = await Promise.all([get(API + '/data/items'), get(API + '/data/static'), get(API + '/data/leagues')])
-    const league = lg.result.some(l => l.id === T.league) ? T.league : '標準模式'
-    if (st.league !== league) { st.league = league; st.items = {} } // 換聯盟：舊價格不適用
+    const open = lg.result.some(l => l.id === T.league), league = open ? T.league : '標準模式'
+    if (open) delete st.missSince
+    else if (st.league === T.league && now - (st.missSince ||= now) < 24 * H) throw new Error(`交易站的聯盟清單暫時沒有「${T.league}」，這一輪不查`) // 超過一天才當作聯盟真的結束
+    if (st.league !== league) { // 換聯盟：舊價格不適用，但收起來不刪，切回來就還原
+      const back = st.parked?.league === league ? st.parked.items : {}
+      if (st.league) st.parked = { league: st.league, items: st.items }
+      st.league = league; st.items = back; mergeBackup()
+    }
     // 交易站的通貨代號 → 神聖石價
     const curDiv = { divine: 1, exalted: 1 / RX, ...(RC && { chaos: 1 / RC }) }
     for (const c of stat.result) for (const e of c.entries) if (!(e.id in curDiv) && divOf.get(e.text) != null) curDiv[e.id] = divOf.get(e.text)
@@ -153,7 +164,7 @@ if (budget > 0) {
     const all = new Map() // 傳奇名稱 → 分類（同名不同基底只查一次）
     for (const c of items.result) for (const e of c.entries) if (e.flags?.unique && !all.has(e.name)) all.set(e.name, { cat: c.label, base: e.type })
     // 官方改名或移除的（例：英文名後來有了中文名）：舊名永遠查不到，會一直算「待重查」而停不了追趕模式，刪掉。清單異常短時不刪
-    if (all.size > 100) for (const n of Object.keys(st.items)) if (!all.has(n)) delete st.items[n]
+    if (all.size > 100) for (const n of Object.keys(st.items)) if (!all.has(n)) { delete st.items[n]; if (!st.gone.includes(n)) st.gone.push(n) }
     // 分級看「當下排名」不看固定金額（前期 1 神聖石就很貴，固定門檻會失準）：前 10% 每 3 小時、前 40% 每 12 小時、其餘 24 小時；
     // 上次和前一次價差 ≥30%（實況主帶動、頭目限定裝等）間隔減半。總量仍受每小時 50 次限制，查不完時最逾期的先查
     const ranked = Object.entries(st.items).filter(([, x]) => x.v === METHOD && x.p != null).sort((a, b) => b[1].p - a[1].p)
