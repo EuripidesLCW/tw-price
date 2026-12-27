@@ -1,0 +1,220 @@
+// POE2 排兵：排陣計算（純運算，網頁 Worker 與 node 測試共用）
+//   PoePlan.plan({ enemy:[8 格], pool:[{n,q,rank}], need, siege:null|'auto'|1|2 }, units) → { cells, score, … }
+// 格子編號 0–3＝I 前排、4–7＝II 後排，同一行上下相差 4；每格 { n, q, rank } 或 null。siege 的 1／2＝後排左起第 2／3 格
+// 遊戲沒有公開戰鬥公式：下面 ASSUME 全是假設，要依實戰調整就改這裡。有根據的規則（編年史、遊戲內說明）寫在 build()／hit()
+(function (root) {
+  const ASSUME = {
+    weak: 2, resist: .5,        // 編年史：剋弱點 +100%、遇抗性 -50%（野獸承受閃電 +100% 就是「閃電脆弱」，不重複算）
+    intangiblePhys: .1,         // 「無形」沒有文字定義；先祖嚮導自己的「承受物理 -90%」圖示檔名就叫 Intangible，推測相同
+    infuse: 1.25,               // 相鄰施法者灌注火焰／閃電：傷害提高多少沒有寫；遇到弱點再加乘
+    infuseWeak: 1.6,
+    heal: 1.2,                  // 治療相鄰友軍：量沒有寫，當成多 20% 生命
+    daze: .5,                   // 目眩「無法還擊」：持續時間沒有寫，當成目標少一半輸出，只影響一疊
+    backMelee: .5,              // 前排還在時，後排近戰能打到人的比例
+    backThrown: .8,             // 投擲型（射程有限）在後排
+    steps: 40,                  // 模擬長度；一步＝每個兵攻擊一次
+  }
+  const RANK = { regular: 1, veteran: 1.5, elite: 2 }
+  const row = i => i >> 2, col = i => i & 3
+  const near = (a, b) => (row(a) === row(b) && Math.abs(col(a) - col(b)) === 1) || (col(a) === col(b) && row(a) !== row(b))
+  const lined = (a, b) => a !== b && (row(a) === row(b) || col(a) === col(b))
+  const isFront = (a, b) => row(a) === 1 && b === a - 4 // b 在 a 的正前方
+  const RANGE = { adjacent: near, aligned: lined, front: isFront }
+
+  // 一方 8 格 → 每格的數值，buffs 記錄加成來自哪幾格：來源還活著才有效（clash() 每一步檢查）。對方的虹吸、破盾、目眩也在 clash()
+  function build(cells, U) {
+    const vamps = cells.filter(c => c && U[c.n].vamp).length
+    const s = cells.map((c, i) => {
+      if (!c || !c.q) return null
+      const u = U[c.n], k = RANK[c.rank || 'regular'], alone = u.alone && !cells.some((o, j) => o && near(i, j)) ? u.alone : 1, v = u.vamp ? 1 + u.vamp * (vamps - 1) : 1
+      return { i, u, q: c.q, dmg: c.q * u.dmg * k * (u.hits || 1) * alone * v, life: c.q * u.life * k * alone * v, buffs: {}, melee: u.tags.includes('近戰'), phys: u.taken?.phys ?? 1 }
+    })
+    for (const a of s) if (a) {
+      for (const [area, fx] of a.u.aura || []) for (const b of s) if (b && b !== a && RANGE[area](a.i, b.i)) {
+        if (fx === 'meleeFire' || fx === 'meleeLightning') { if (b.melee) (b.buffs[fx] ??= []).push(a.i) } else (b.buffs[fx] ??= []).push(a.i)
+      }
+      if (a.u.heal) for (const b of s) if (b && b !== a && near(a.i, b.i)) (b.buffs.heal ??= []).push(a.i)
+    }
+    return s
+  }
+  // a 打 d 的倍率（不含友軍加成和灌注；ghost＝d 處於「無形」）
+  function hit(a, d, noBlock, ghost) {
+    if (a.u.unholy && d.u.noUnholy) return 0 // 皇家騎士「不會受到不潔魔法的傷害」
+    let m = 1
+    for (const t in a.u.vs || {}) if (d.u.tags.includes(t)) m *= a.u.vs[t]
+    if (a.u.el) m *= d.u.weak.includes(a.u.el) ? ASSUME.weak : d.u.res.includes(a.u.el) ? ASSUME.resist : 1
+    else m *= (ghost ? Math.min(d.phys, ASSUME.intangiblePhys) : d.phys) * (d.u.res.includes('phys') && !d.u.taken?.phys ? ASSUME.resist : 1)
+    if (!a.melee && d.u.taken?.ranged && !noBlock) m *= d.u.taken.ranged
+    return m
+  }
+  // 攻擊順序：打最近的（距離＝隔幾行＋前後排），一樣近先打前排。2026-12-27 實戰：前排第 4 格倒了，後排第 4 格跟著全滅；「前排全倒才打後排」解釋不了
+  // 特別寫明「打後排／打最遠」的照說明
+  const ORDER = (() => {
+    const o = { front: [], back: [], far: [] }
+    for (let i = 0; i < 8; i++) {
+      const c = col(i), by = j => Math.abs(col(j) - c), all = [0, 1, 2, 3, 4, 5, 6, 7]
+      o.front[i] = [...all].sort((a, b) => row(a) + by(a) - row(b) - by(b) || row(a) - row(b) || a - b)
+      o.back[i] = [...all].sort((a, b) => row(b) - row(a) || by(a) - by(b) || a - b)
+      o.far[i] = [...all].sort((a, b) => row(b) - row(a) || by(b) - by(a) || a - b)
+    }
+    return o
+  })()
+
+  // keep＝整場平均保住的我方戰力（評估「先打掉哪一疊」用）
+  function clash(mine, foe) {
+    const S = [mine, foe], M = [[], []], G = [[], []], brk = [mine, foe].map(a => [0, 1, 2, 3].map(j => a[j]?.u.curse?.some(c => c[1] === 'noBlock'))), dz = [[], []], sip = [[], []], life = [[], []], hp = [[], []]
+    for (const s of [0, 1]) for (let i = 0; i < 8; i++) { const x = S[s][i]; life[s][i] = x ? x.life : 0 }
+    for (const s of [0, 1]) for (const a of S[s]) if (a) {
+      const o = S[1 - s]
+      for (const [area, fx] of a.u.curse || []) if (fx === 'siphoned') for (const j of [col(a.i), col(a.i) + 4]) if (o[j]) (sip[1 - s][j] ??= []).push(a.i) // 「汲取對面敵人」＝同一行；生命減半換算成受傷加倍
+      if (a.u.daze) { // 影響對面最強的一疊
+        const t = o.filter(b => b && !b.u.noDaze && (a.u.daze === 'front' ? col(b.i) === col(a.i) && row(b.i) === 0 : a.u.daze === 'melee' ? b.melee : !b.melee)).sort((p, q) => q.dmg - p.dmg)[0]
+        if (t) (dz[1 - s][t.i] ??= []).push(a.i)
+      }
+    }
+    for (const s of [0, 1]) for (let i = 0; i < 8; i++) {
+      const a = S[s][i]; M[s][i] = []; G[s][i] = []; hp[s][i] = life[s][i]
+      if (a) for (let j = 0; j < 8; j++) { const d = S[1 - s][j]; const nb = d && row(j) === 0 && S[s][col(j)]?.u.curse?.some(c => c[1] === 'noBlock'); M[s][i][j] = d ? hit(a, d, nb) : 0; G[s][i][j] = d && d.buffs.intangible ? hit(a, d, nb, true) : M[s][i][j] } // 破盾：正對面的前排
+    }
+    // 雙方都換算成「剩下的戰力 ÷ 敵方原本戰力」：用比例會讓小隊占便宜（死光也不扣分）
+    const pw = S.map(a => a.map(x => x ? x.q * x.u.power : 0)), ref = pw[1].reduce((a, b) => a + b, 0) || 1
+    const val = s => { let t = 0; for (let i = 0; i < 8; i++) if (pw[s][i] && hp[s][i] > 0) t += pw[s][i] * hp[s][i] / life[s][i]; return t / ref }
+    const inf = (d, e) => d ? d.u.weak.includes(e) ? ASSUME.infuseWeak : ASSUME.infuse : 1, IF = S.map(a => a.map(d => inf(d, 'fire'))), IL = S.map(a => a.map(d => inf(d, 'lightning')))
+    let lead = 0, keep = 0
+    const on = (s, x, fx) => { const b = x.buffs[fx]; if (!b) return false; for (const j of b) if (hp[s][j] > 0) return true; return false }
+    const alive = (s, src) => { if (src) for (const j of src) if (hp[s][j] > 0) return true; return false } // 削弱和加成一樣：來源死光就失效
+    for (let step = 0; step < ASSUME.steps; step++) {
+      const out = [Array(8).fill(0), Array(8).fill(0)]; let live = [0, 0]
+      // 同一種加成不疊加；鼓舞與振奮不同名，兩者相乘。生命加成換算成少受傷害，來源一死就失效
+      const soft = [0, 1].map(s => S[s].map(x => x ? (on(s, x, 'endurance') ? 1 / 1.5 : 1) * (on(s, x, 'heal') ? 1 / ASSUME.heal : 1) * (alive(1 - s, sip[s][x.i]) ? 2 : 1) : 1)), ghost = [0, 1].map(s => S[s].map(x => x && on(s, x, 'intangible')))
+      for (const s of [0, 1]) {
+        const o = hp[1 - s], frontUp = hp[s][0] > 0 || hp[s][1] > 0 || hp[s][2] > 0 || hp[s][3] > 0
+        for (let i = 0; i < 8; i++) if (hp[s][i] > 0) {
+          live[s]++; const a = S[s][i]
+          let d = a.dmg * hp[s][i] / life[s][i] * (alive(1 - s, dz[s][i]) ? ASSUME.daze : 1) * (on(s, a, 'inspired') ? 1.5 : 1) * (on(s, a, 'exalted') ? 2 : 1); if (row(i) && frontUp && a.melee) d *= a.u.thrown ? ASSUME.backThrown : ASSUME.backMelee
+          const fire = on(s, a, 'meleeFire'), bolt = on(s, a, 'meleeLightning')
+          for (const j of ORDER[a.u.target || 'front'][i]) { // 打死了，多的傷害轉給下一個
+            if (o[j] <= out[1 - s][j]) continue
+            const d0 = S[1 - s][j].u.taken, shut = !a.melee && d0?.ranged && row(j) === 0 && brk[s][j] && !(hp[s][j] > 0) ? d0.ranged : 1 // 破盾的兵倒了，盾牌恢復
+            const m = shut * (ghost[1 - s][j] ? G : M)[s][i][j] * soft[1 - s][j] * (fire ? IF[1 - s][j] : 1) * (bolt ? IL[1 - s][j] : 1); if (!m) continue
+            const left = o[j] - out[1 - s][j]; if (d * m <= left) { out[1 - s][j] += d * m; break } out[1 - s][j] = o[j]; d -= left / m
+          }
+        }
+      }
+      if (!live[0] || !live[1]) { lead += (val(0) - val(1)) * (ASSUME.steps - step); keep += val(0) * (ASSUME.steps - step); break }
+      for (const s of [0, 1]) for (let i = 0; i < 8; i++) hp[s][i] = Math.max(0, hp[s][i] - out[s][i])
+      lead += val(0) - val(1); keep += val(0)
+    }
+    return { score: .6 * (val(0) - val(1)) + .4 * lead / ASSUME.steps, keep: keep * ref / ASSUME.steps, left: hp.map((h, s) => h.map((v, i) => life[s][i] ? v / life[s][i] : 0)), M }
+  }
+
+  const key = c => c.n + '|' + (c.rank || 'regular')
+  // 合併同兵種同階級；排進 k 格就平分
+  function group(pool) { const m = new Map(); for (const c of pool) if (c.q > 0) { const k = key(c), o = m.get(k); if (o) o.q += c.q; else m.set(k, { n: c.n, rank: c.rank || 'regular', q: c.q }) } return [...m.values()] }
+  function toCells(slots, types) {
+    const k = {}; for (const t of slots) if (t >= 0) k[t] = (k[t] || 0) + 1
+    const seen = {}
+    return slots.map(t => { if (t < 0) return null; const T = types[t], i = seen[t] = (seen[t] || 0) + 1, base = Math.floor(T.q / k[t]); return { n: T.n, rank: T.rank, q: base + (i <= T.q - base * k[t] ? 1 : 0), t } })
+  }
+  const powerOf = (cells, U) => cells.reduce((s, c) => s + (c ? c.q * U[c.n].power : 0), 0)
+
+  function search(types, foe, need, block, U, opt) {
+    const free = [0, 1, 2, 3, 4, 5, 6, 7].filter(i => i !== block), tp = types.map(t => t.q * U[t.n].power), n = types.length
+    const maxP = tp.slice().sort((a, b) => b - a).slice(0, free.length).reduce((a, b) => a + b, 0), goal = Math.min(need || 0, maxP), memo = new Map()
+    const evalS = slots => {
+      const k = slots.join(); if (memo.has(k)) return memo.get(k)
+      let p = 0; const used = new Set(); for (const t of slots) if (t >= 0 && !used.has(t)) { used.add(t); p += tp[t] }
+      const v = p < goal ? -10 - (goal - p) / (goal || 1) : clash(build(toCells(slots, types), U), foe).score; memo.set(k, v); return v
+    }
+    let seed = 7; const rnd = m => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return (seed >> 8) % m }
+    const order = tp.map((p, i) => i).sort((a, b) => tp[b] - tp[a]); let best = null
+    for (let r = 0; r < (opt.restarts ?? 10); r++) {
+      const s = Array(8).fill(-1); const f = free.slice(); for (let i = f.length - 1; i > 0; i--) { const j = rnd(i + 1); [f[i], f[j]] = [f[j], f[i]] }
+      f.forEach((c, i) => { const t = i < n ? order[i] : rnd(n); s[c] = i < n || (types[t].q >= 2 && s.filter(x => x === t).length < 2) ? t : -1 })
+      if (r === 0) f.forEach((c, i) => { s[c] = i < n ? order[i] : -1 })
+      let cur = evalS(s), go = true
+      while (go) { // 每輪找出最好的一步：交換位置，或換一種兵
+        go = false; let bs = null, bv = cur + 1e-6
+        const test = z => { const v = evalS(z); if (v > bv) { bv = v; bs = z } }
+        for (let a = 0; a < free.length; a++) {
+          for (let b = a + 1; b < free.length; b++) if (s[free[a]] !== s[free[b]]) { const z = s.slice(); [z[free[a]], z[free[b]]] = [z[free[b]], z[free[a]]]; test(z) }
+          for (let t = -1; t < n; t++) if (t !== s[free[a]] && (t < 0 || (s.filter(x => x === t).length < 2 && types[t].q >= 2))) { const z = s.slice(); z[free[a]] = t; test(z) }
+        }
+        if (bs) { bs.forEach((v, i) => { s[i] = v }); cur = bv; go = true }
+      }
+      if (!best || cur > best.v) best = { v: cur, s: s.slice() }
+    }
+    return { ...best, maxP, block }
+  }
+
+  const list = a => [...new Set(a)].slice(0, 3).join('、')
+  const FXN = { inspired: '鼓舞（傷害 +50%）', exalted: '振奮（傷害 +100%）', endurance: '耐力（生命 +50%）', intangible: '無形（推測物理傷害 -90%）', meleeFire: '火焰灌注', meleeLightning: '閃電灌注', heal: '治療' }
+  function reasons(cells, i, my, foe, M, U) {
+    const a = my[i], out = [], en = foe.filter(Boolean); if (!a) return out
+    const strong = en.filter(d => hit(a, { ...d, phys: 1, u: { ...d.u, taken: undefined } }) >= 1.9)
+    if (strong.length) out.push(`對${list(strong.map(d => d.u.n))}傷害加倍`)
+    const tot = en.reduce((s, d) => s + d.dmg, 0), phys = en.filter(d => !d.u.el).reduce((s, d) => s + d.dmg, 0) / tot, rng = en.filter(d => !d.melee).reduce((s, d) => s + d.dmg, 0) / tot
+    if ((a.phys < 1 || a.buffs.intangible) && phys > .3) out.push(`${a.buffs.intangible ? '站在先祖嚮導前面，推測' : ''}承受物理傷害 -${Math.round((1 - (a.buffs.intangible ? ASSUME.intangiblePhys : a.phys)) * 100)}%，敵方有 ${Math.round(phys * 100)}% 傷害是物理`)
+    if (a.u.taken?.ranged && rng > .15) out.push(`遠程傷害 -75%，敵方有 ${Math.round(rng * 100)}% 傷害是遠程`)
+    for (const [area, fx] of a.u.aura || []) { const to = my.filter(b => b && b !== a && RANGE[area](i, b.i) && (b.melee || !fx.startsWith('melee'))); if (to.length) out.push(`給${list(to.map(b => b.u.n))}${FXN[fx]}`) }
+    if (a.u.heal) { const to = my.filter(b => b && near(i, b.i)); if (to.length) out.push(`治療${list(to.map(b => b.u.n))}`) }
+    const got = Object.entries(a.buffs).filter(([f]) => f !== 'intangible').map(([f, by]) => `${list(by.map(j => my[j].u.n))}的${FXN[f]}`); if (got.length) out.push('得到' + got.join('、'))
+    for (const [area, fx] of a.u.curse || []) if (fx === 'siphoned') { const to = en.filter(d => col(d.i) === col(i)); if (to.length) out.push(`讓同一行的${list(to.map(d => d.u.n))}生命減半`) } else if (fx === 'noBlock') { const to = en.filter(d => col(d.i) === col(i) && row(d.i) === 0 && d.u.taken?.ranged); if (to.length) out.push(`擊破${list(to.map(d => d.u.n))}的盾牌`) }
+    if (a.u.target) out.push(a.u.target === 'back' ? '直接打敵方後排' : '打最遠的敵人')
+    if (row(i) === 1 && !a.melee) out.push('遠程放後排，先由前排擋')
+    if (!out.length) out.push(row(i) ? '提供戰力與輸出' : a.u.life / a.u.power >= 110 ? `耐打（每個生命 ${a.u.life.toLocaleString('en-US')}），負責擋前排` : '補滿前排，分攤傷害') // 77 種兵的生命÷戰力中位數是 92
+    if (a.u.dies) out.push('⚠ 這種兵打完整批會死亡')
+    if (a.u.keeps) out.push('陣亡也不會從軍隊移除')
+    const danger = en.filter(d => M[1][d.i][i] >= 1.9); if (danger.length) out.push(`⚠ 被${list(danger.map(d => d.u.n))}剋制`)
+    return out
+  }
+
+  function plan(input, units, opt = {}) {
+    const U = Object.fromEntries(units.map(u => [u.n, u])), foe = build(input.enemy, U), types = group(input.pool)
+    if (!foe.some(Boolean)) throw new Error('還沒有敵方部隊'); if (!types.length) throw new Error('還沒有可用的兵')
+    const blocks = input.siege === 'auto' ? [5, 6] : input.siege ? [4 + input.siege] : [-1]
+    const runs = blocks.map(b => search(types, foe, input.need, b, U, opt)).sort((a, b) => b.v - a.v), best = runs[0]
+    const cells = toCells(best.s, types), my = build(cells, U), res = clash(my, foe), power = powerOf(cells, U), need = input.need || 0
+    const used = new Set(cells.filter(Boolean).map(c => c.t))
+    // 沒上場的：硬換上去會差多少，並說明原因
+    const benched = types.map((t, i) => ({ t, i })).filter(x => !used.has(x.i)).map(({ t }) => {
+      const u = U[t.n], a = build([{ ...t }, ...Array(7).fill(null)], U)[0], why = [], bad = foe.filter(d => d && hit(d, a, false) >= 1.9)
+      const p = t.q * u.power; if (bad.length) why.push(`被${list(bad.map(d => d.u.n))}剋制`)
+      if (need && p < need / 8 * .5) why.push(`整批只有 ${p.toLocaleString()} 戰力，占一格不划算`)
+      if (!why.length) why.push('換上去的模擬結果比較差')
+      return { ...t, power: p, why: why.join('；') }
+    }).sort((a, b) => b.power - a.power)
+    // 敵方弱點：先打掉哪一疊能讓我方少死最多（除以打掉它要花的力氣）
+    // 以兵種為單位：兩疊戰鼓只打掉一疊，另一疊還在鼓舞
+    const targets = [...new Set(foe.filter(Boolean).map(d => d.u))].map(u => {
+      const ds = foe.filter(d => d && d.u === u), gain = clash(my, build(input.enemy.map((c, i) => ds.some(d => d.i === i) ? null : c), U)).keep - res.keep, why = []
+      const eff = ds.reduce((s, d) => s + d.life / Math.max(...my.filter(Boolean).map(a => hit(a, d, false)), .1), 0)
+      const g = (u.aura || []).map(x => FXN[x[1]]); if (g.length) why.push(`提供${g.join('、')}`)
+      if (u.heal) why.push('會治療友軍')
+      if (u.life <= 200) why.push(`每個生命只有 ${u.life}`)
+      if (ds.length > 1 && g.length) why.push(`${ds.length} 疊都要打掉才會失效`)
+      if (u.weak.length) why.push('怕' + u.weak.map(w => ({ fire: '火焰', cold: '冰冷', lightning: '閃電' }[w] || w)).join('、'))
+      return { at: ds.map(d => d.i), n: u.n, q: ds.reduce((s, d) => s + d.q, 0), v: Math.max(gain, 0) / eff, why: why.join('，') || '輸出高' }
+    }).sort((a, b) => b.v - a.v).slice(0, 3)
+    // 優先補的兵：花同樣黃金，換掉貢獻最小的一格，看哪種進步最多。自己陣營的堡壘招募便宜很多；別陣營只有前哨站價
+    const price = u => Math.min(u.cost.atlas ?? Infinity, u.fac === input.fac ? u.cost.bastion ?? Infinity : Infinity)
+    const slots = cells.map((c, i) => c ? i : -1).filter(i => i >= 0), empty = cells.map((c, i) => !c && i !== best.block ? i : -1).filter(i => i >= 0)
+    const loss = slots.map(i => { const z = cells.slice(); z[i] = null; return [i, clash(build(z, U), foe).score] }).sort((a, b) => b[1] - a[1]), spots = empty.length ? empty : loss.slice(0, 2).map(x => x[0]), gold = 25 * Math.max(1500, power / slots.length / 2) // 前哨站約 25 黃金換 1 戰力
+    const per = (u, k) => u[k] * 100 / price(u), mid = k => { const v = units.filter(u => price(u) < Infinity).map(u => per(u, k)).sort((x, y) => x - y); return v[v.length >> 1] }, mL = mid('life'), mD = mid('dmg')
+    const bulk = u => per(u, 'life') / mL >= per(u, 'dmg') / mD ? `便宜耐打：每 100 黃金買到 ${Math.round(per(u, 'life')).toLocaleString('en-US')} 生命（一般兵約 ${Math.round(mL).toLocaleString('en-US')}）` : `便宜輸出高：每 100 黃金買到 ${Math.round(per(u, 'dmg')).toLocaleString('en-US')} 傷害（一般兵約 ${Math.round(mD).toLocaleString('en-US')}）`
+    const recruit = units.filter(u => price(u) < Infinity && !u.dies).map(u => {
+      const q = Math.round(gold / price(u)); let v = -9; for (const i of spots) { const z = cells.slice(); z[i] = { n: u.n, q, rank: 'regular' }; v = Math.max(v, clash(build(z, U), foe).score) }
+      const a = { u, buffs: {}, melee: u.tags.includes('近戰') }, str = foe.filter(d => d && hit(a, d, false) >= 1.9)
+      return { n: u.n, q, gold: price(u), gain: v - res.score, why: str.length ? `對${list(str.map(d => d.u.n))}傷害加倍` : u.taken?.phys ? '耐物理' : u.aura || u.heal ? '強化友軍' : bulk(u) }
+    }).filter(r => r.gain > 0).sort((a, b) => b.gain - a.gain).slice(0, 5)
+    const short = Math.max(0, need - power)
+    return {
+      cells, power, need, short, block: best.block, score: res.score, left: res.left, maxPower: best.maxP,
+      why: cells.map((c, i) => c ? reasons(cells, i, my, foe, res.M, U) : []), benched, targets, recruit,
+      fill: short ? units.filter(u => price(u) < Infinity && !u.dies).map(u => { const add = empty.length || cells.some(c => c && c.n === u.n && c.rank === 'regular') ? 0 : Math.min(...cells.filter(Boolean).map(c => c.q * U[c.n].power)), q = Math.ceil((short + add) / u.power); return { n: u.n, q, gold: price(u) } }).sort((a, b) => a.q * a.gold - b.q * b.gold).slice(0, 3) : [],
+      otherBlock: runs[1] ? { block: runs[1].block, diff: runs[0].v - runs[1].v } : null,
+    }
+  }
+  const api = { plan, build, clash, group, ASSUME, powerOf }
+  if (typeof module !== 'undefined') module.exports = api; else root.PoePlan = api
+})(typeof self !== 'undefined' ? self : this)

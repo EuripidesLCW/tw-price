@@ -1,0 +1,269 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>排兵 · 台服 POE2</title>
+<link rel="icon" type="image/png" href="https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQ3VycmVuY3lNb2RWYWx1ZXMiLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/2986e220b3/CurrencyModValues.png">
+<meta name="theme-color" content="#0a0e13">
+<meta name="description" content="瓦爾克拉斯征服者排兵：輸入敵方與自己的部隊，排出克制對方的陣型。資料只在瀏覽器處理。">
+<script>try{if(localStorage.getItem('theme')==='light')document.documentElement.dataset.theme='light'}catch{}</script>
+<style>
+:root{
+  --bg:#0a0e13; --bg2:#0d141d; --panel:#111a24; --panel2:#16202c; --panel3:#1b2735;
+  --line:rgba(120,170,210,.13); --line2:rgba(120,170,210,.26);
+  --ink:#dce7f1; --ink2:#9db2c6; --ink3:#7a8ea2;
+  --accent:#4fb6d8; --accent2:#2f8fb2; --glow:rgba(79,182,216,.20);
+  --gold:#d8b45a;                       /* 神聖石計價 */
+  --exc:#9cc4e4;                        /* 崇高石計價（銀藍，與金色一眼區分） */
+  --up:#ee6b5e; --down:#4fc98a;   /* 台灣慣例：紅漲綠跌（同 POE1） */
+  --radius:12px; --maxw:1240px;
+  --serif:"Iowan Old Style","Palatino Linotype","Noto Serif TC",Georgia,serif;
+  --sans:"Inter","Segoe UI","Noto Sans TC",system-ui,sans-serif;
+}
+html[data-theme="light"]{
+  --bg:#e9eef3; --bg2:#eef3f8; --panel:#f7fafd; --panel2:#eef4f9; --panel3:#e5edf4;
+  --line:rgba(40,80,110,.16); --line2:rgba(40,80,110,.28);
+  --ink:#16222e; --ink2:#3e5163; --ink3:#55697d;
+  --accent:#1f84a8; --accent2:#2f8fb2; --glow:rgba(31,132,168,.14);
+  --gold:#7d5c12; --exc:#25608a;
+  --up:#c0321f; --down:#0e7443;
+}
+
+[hidden]{display:none!important}
+*{box-sizing:border-box}
+body{margin:0; font:15px/1.6 var(--sans); color:var(--ink); background:radial-gradient(1200px 520px at 15% -8%, var(--bg2), transparent 55%), var(--bg); min-height:100vh; -webkit-font-smoothing:antialiased}
+a{color:var(--accent)}
+button,input{font:inherit}
+:focus-visible{outline:2px solid var(--accent); outline-offset:2px}
+.wrap{max-width:920px; margin:0 auto; padding:0 18px}
+header{border-bottom:1px solid var(--line)}
+.topbar{display:flex; align-items:center; gap:12px; height:60px}
+.brand{display:flex; align-items:center; gap:10px; font-family:var(--serif); font-size:19px; color:var(--ink); text-decoration:none; white-space:nowrap}
+.brand img{width:26px; height:26px} .brand b{color:var(--accent); font-weight:600}
+.back{margin-left:auto; font-size:14px; text-decoration:none; padding:9px 0}
+h1{font:600 26px/1.3 var(--serif); margin:26px 0 4px}
+.lead{margin:0 0 20px; color:var(--ink2); max-width:44em}
+.step{border:1px solid var(--line); border-radius:var(--radius); background:var(--panel); padding:16px 18px; margin-bottom:14px}
+.step h2{font-size:16px; margin:0 0 2px; font-weight:700} .step h2 i{font:600 15px var(--serif); color:var(--accent); margin-right:8px}
+.hint{font-size:13px; color:var(--ink3); margin:0 0 12px}
+.bar{display:flex; flex-wrap:wrap; align-items:center; gap:10px 18px}
+.btn{border:1px solid var(--line2); border-radius:9px; min-height:40px; padding:0 15px; background:var(--bg2); color:var(--ink2); cursor:pointer} .btn:hover{color:var(--ink); border-color:var(--accent2)}
+.btn.go{background:var(--accent); border-color:var(--accent); color:#06121a; font-weight:700; min-height:44px; padding:0 24px} .btn:disabled{opacity:.4; cursor:not-allowed}
+.fld{display:inline-flex; align-items:center; gap:8px; font-size:14px; color:var(--ink2)}
+.fld input,.fld select,dialog input,dialog select{font:inherit; color:var(--ink); background:var(--bg2); border:1px solid var(--line2); border-radius:8px; min-height:40px; padding:0 10px} .fld input{width:8.5em; font-variant-numeric:tabular-nums}
+.seg{display:inline-flex; border:1px solid var(--line2); border-radius:9px; overflow:hidden} .seg label{position:relative; padding:8px 13px; font-size:14px; color:var(--ink2); cursor:pointer; background:var(--bg2)} .seg label+label{border-left:1px solid var(--line)}
+.seg input{position:absolute; opacity:0; inset:0; cursor:pointer} .seg label:has(:checked){background:var(--accent); color:#06121a; font-weight:700} .seg label:has(:focus-visible){outline:2px solid var(--accent); outline-offset:-2px}
+#msg{margin:12px 0 0; font-size:14px; color:var(--ink2)} #msg.bad{color:var(--up)} #msg.busy::before{content:""; display:inline-block; width:13px; height:13px; margin-right:8px; vertical-align:-2px; border:2px solid var(--line2); border-top-color:var(--accent); border-radius:50%; animation:sp .8s linear infinite} @keyframes sp{to{transform:rotate(1turn)}} @media(prefers-reduced-motion:reduce){ #msg.busy::before{animation-duration:4s} }
+.got{display:inline-flex; gap:8px} .got span{font-size:13px; padding:4px 11px; border:1px dashed var(--line2); border-radius:99px; color:var(--ink3)} .got .ok{border-style:solid; border-color:var(--accent2); color:var(--accent)}
+kbd{font:600 12px/1 inherit; padding:2px 6px; border:1px solid var(--line2); border-radius:5px; background:var(--bg2)}
+.shot{display:flex; align-items:center; gap:12px; padding:0 16px 10px; font-size:13px; color:var(--ink2)} .shot img{height:76px; border-radius:6px; border:1px solid var(--line2)}
+/* 部隊格：比例同遊戲 */
+.u{position:relative; display:block; width:100%; aspect-ratio:139/119; padding:0; border:1px solid var(--line2); border-radius:6px; overflow:hidden; background:#0b0d10; color:#e9e4d6; cursor:pointer; font:inherit}
+.u img{width:100%; height:100%; object-fit:cover; display:block} button.u:hover{border-color:var(--accent)}
+.u .q{position:absolute; left:50%; bottom:5px; transform:translateX(-50%); min-width:42%; padding:0 6px; background:rgba(8,8,8,.9); border:1px solid #6b6249; font-size:13px; line-height:19px; text-align:center; font-variant-numeric:tabular-nums}
+.u .rk{position:absolute; left:5px; top:4px; width:24px; height:24px} .u.add{display:grid; place-items:center; color:var(--ink3); font-size:24px; border-style:dashed; background:var(--bg2)}
+.u.un{outline:2px solid var(--up); outline-offset:1px} .u.un::after{content:"?"; position:absolute; right:4px; top:4px; width:20px; height:20px; border-radius:50%; background:var(--up); color:#fff; font:700 13px/20px sans-serif; text-align:center}
+.u.foe{border-color:rgba(190,60,48,.65)} .u.hit{outline:2px solid var(--gold); outline-offset:1px}
+.u.sg{display:grid; place-items:center; align-content:center; gap:2px; border-style:dashed; border-color:var(--gold); background:var(--panel3); color:var(--gold); font-size:13px; cursor:default} .u.sg svg{width:34px; height:34px}
+.nm{font-size:12.5px; line-height:1.3; color:var(--ink2); text-align:center; margin-top:4px; overflow-wrap:anywhere}
+.board{display:grid; grid-template-columns:repeat(4,minmax(0,1fr)) 26px; gap:8px; max-width:560px} .board .rw{align-self:center; text-align:center; font:600 17px var(--serif); color:var(--ink3)}
+.team{padding:12px 0; border-top:1px solid var(--line)} .team:first-child{border-top:0; padding-top:0}
+.team>label{display:inline-flex; align-items:center; gap:9px; font-weight:600; min-height:34px; cursor:pointer} .team>label input{width:18px; height:18px; accent-color:var(--accent)} .team>label small{color:var(--ink3); font-weight:400}
+.tiles{display:grid; grid-template-columns:repeat(auto-fill,minmax(92px,1fr)); gap:9px; margin-top:7px} .team.off .tiles{opacity:.38}
+.out{position:sticky; bottom:10px; z-index:5; display:flex; flex-wrap:wrap; align-items:center; gap:8px 16px; padding:12px 16px; border:1px solid var(--accent2); border-radius:var(--radius); background:var(--panel2); box-shadow:0 10px 30px rgba(0,0,0,.35); margin-bottom:14px}
+.out .t{flex:1 1 240px; font-size:14px} .out .t small{display:block; color:var(--ink3); font-size:12.5px}
+.lk{font:inherit; color:var(--up); background:none; border:0; padding:4px 0; text-decoration:underline; cursor:pointer}
+.err{border-color:var(--up); color:var(--up)}
+.res{display:grid; grid-template-columns:minmax(0,560px) minmax(0,1fr); gap:20px 28px; align-items:start}
+.field{padding:14px; border-radius:10px; background:var(--bg2); border:1px solid var(--line)} .field .side{font-size:13px; color:var(--ink3); margin:0 0 7px} .vs{height:1px; background:linear-gradient(90deg,transparent,var(--gold),transparent); margin:16px 0}
+.pw{font-size:15px; margin:0 0 14px} .pw b{font:600 24px var(--serif); color:var(--gold); font-variant-numeric:tabular-nums} .pw.no b{color:var(--up)} .pw small{display:block; color:var(--ink3); font-size:13px}
+.why{list-style:none; margin:0; padding:0} .why li{padding:9px 0; border-top:1px solid var(--line); font-size:14px; color:var(--ink2)} .why li b{color:var(--ink)} .why li i{font-style:normal; color:var(--ink3); font-size:12.5px; margin-left:7px} .why li .w{color:var(--up)}
+.res h3{font-size:15px; margin:0 0 4px} .trio{display:grid; grid-template-columns:repeat(auto-fit,minmax(250px,1fr)); gap:18px 28px; margin-top:20px}
+details{font-size:13.5px; color:var(--ink2); margin-top:16px} summary{cursor:pointer; padding:6px 0; color:var(--ink3)} details li{margin:3px 0}
+.note{font-size:13px; color:var(--gold); margin:0 0 14px}
+dialog{width:min(720px,calc(100vw - 24px)); max-height:min(760px,calc(100dvh - 24px)); padding:0; border:1px solid var(--line2); border-radius:var(--radius); background:var(--panel); color:var(--ink)} dialog{overflow:hidden} dialog::backdrop{background:rgba(0,0,0,.6)}
+:root{color-scheme:dark} :root[data-theme=light]{color-scheme:light}
+dialog form{display:flex; flex-direction:column; max-height:min(758px,calc(100dvh - 26px))} .dh{display:flex; flex-wrap:wrap; gap:9px; padding:14px 16px 10px} .dh input{flex:1 1 180px}
+#grid{overflow:auto; display:grid; grid-template-columns:repeat(auto-fill,minmax(88px,1fr)); gap:9px; padding:4px 16px 12px; flex:1 1 auto; min-height:180px} #grid .u[aria-pressed=true]{outline:3px solid var(--accent)} #grid .nm{min-height:32px}
+.df{display:flex; flex-wrap:wrap; gap:9px 12px; align-items:center; padding:12px 16px; border-top:1px solid var(--line); background:var(--panel2)} .df input{width:7.5em} .df .sp{flex:1}
+footer{color:var(--ink3); font-size:12.5px; padding:22px 0 40px}
+@media(max-width:860px){ .res{grid-template-columns:minmax(0,1fr)} }
+@media(max-width:720px){ h1{font-size:23px; margin-top:18px} .step{padding:14px} .board{gap:6px; grid-template-columns:repeat(4,minmax(0,1fr)) 18px} .field{padding:10px} .u .q{font-size:12px; line-height:17px; bottom:3px; padding:0 3px} .u .rk{width:19px; height:19px; left:3px; top:3px} .nm{font-size:11.5px} .tiles{grid-template-columns:repeat(4,minmax(0,1fr)); gap:7px} .out .btn{width:100%} .seg{display:flex; width:100%} .seg label{flex:1; text-align:center; padding:10px 4px} dialog input{font-size:16px} }
+</style>
+</head>
+<body>
+<header><div class="wrap topbar"><a class="brand" href="./"><img alt="" src="https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQ3VycmVuY3lNb2RWYWx1ZXMiLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/2986e220b3/CurrencyModValues.png"><span>台服通貨 <b>POE2</b></span></a><a class="back" href="./">← 回價格表</a></div></header>
+<main class="wrap">
+  <h1>排兵</h1>
+  <p class="lead">讀取遊戲畫面，排出比較克制對方的陣型。畫面只在你的瀏覽器裡處理，不上傳、不保存。</p>
+
+  <section class="step" id="reader">
+    <h2><i>1</i>讀取遊戲畫面</h2>
+    <p class="hint">連接一次遊戲視窗。開到敵方部隊按一次讀取，再開到自己的軍隊按一次，會自動分辨是哪一邊。讀取前把滑鼠移開，別讓說明框擋住部隊。</p>
+    <div class="bar"><button class="btn go" id="link">連接遊戲視窗</button><button class="btn go" id="grab" hidden>讀取畫面</button><button class="btn" id="relink" hidden>改連其他視窗</button><span class="got"><span id="g0">敵方</span><span id="g1">我方</span></span></div>
+    <p id="msg" role="status">也可以用 <kbd>Win＋Shift＋S</kbd> 截圖，回到這頁按 <kbd>Ctrl＋V</kbd>。</p>
+  </section>
+
+  <section class="step">
+    <h2><i>2</i>敵方部隊</h2>
+    <p class="hint">上排 II 是後排，下排 I 是前排。點格子可以修改；紅框是沒把握的，請點開確認。</p>
+    <div class="board" id="foe"></div>
+    <div class="bar" style="margin-top:14px">
+      <label class="fld">需求戰力<input id="need" inputmode="numeric" placeholder="61,586" autocomplete="off"></label>
+      <div class="fld" role="group" aria-label="攻城兵器位置"><span>攻城兵器</span><span class="seg" id="siege"></span></div>
+    </div>
+  </section>
+
+  <section class="step">
+    <h2><i>3</i>我的部隊</h2>
+    <p class="hint">勾起來的隊伍才會拿來排。同兵種、同階級會合併計算。預備部隊沒有總戰力可以核對，請看一眼數量。</p>
+    <div id="teams"></div>
+    <label class="fld" style="margin-top:12px">我的陣營<select id="fac"><option>卡魯</option><option>艾茲麥</option><option>馬拉克斯</option></select><small style="color:var(--ink3)">用來算補兵價格</small></label>
+  </section>
+
+  <div class="step err" id="err" role="alert" hidden></div>
+  <div class="out" aria-live="polite"><div class="t" id="sum"></div><button class="btn" id="clear">全部清空</button><button class="btn go" id="run">排陣</button></div>
+  <section class="step" id="result" hidden></section>
+  <footer>兵種資料與圖片取自 <a href="https://poe2db.tw/tw/Conquerors_of_Wraeclast" target="_blank" rel="noopener">流亡2編年史 ↗</a>（<span id="upd"></span>）。遊戲沒有公開戰鬥公式，結果是用假設的規則模擬出來的。</footer>
+</main>
+
+<dialog id="dlg" aria-label="選擇部隊"><form method="dialog">
+  <div class="dh"><input id="fq" type="search" placeholder="搜尋名稱、標籤、特性" aria-label="搜尋部隊" autocomplete="off"><select id="ff" aria-label="陣營"></select></div>
+  <div class="shot" id="shot" hidden><img alt="遊戲畫面上的這一格"><span>遊戲畫面上的這一格，和下面選的一樣就按確定</span></div>
+  <div id="grid"></div>
+  <div class="df"><label class="fld">數量<input id="dq" inputmode="numeric" autocomplete="off"></label><label class="fld" id="rkw">階級<select id="dr"><option value="regular">一般</option><option value="veteran">老兵（1 個箭頭）</option><option value="elite">菁英（2 個箭頭）</option></select></label><span class="sp"></span><button type="button" class="btn" id="del">移除</button><button type="button" class="btn" id="cancel">取消</button><button type="submit" class="btn go" id="ok">確定</button></div>
+</form></dialog>
+
+<script src="army-data.js"></script><script src="army-faces.js"></script>
+<script>
+const $=id=>document.getElementById(id), D=POE2_ARMY, UL=D.units, U=Object.fromEntries(UL.map(u=>[u.n,u]));
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>`&#${c.charCodeAt(0)};`), num=n=>Number(n).toLocaleString('en-US'), int=s=>{ const n=parseInt(String(s).replace(/[^0-9]/g,''),10); return n>0&&n<1e8?n:0; };
+const TEAMS=['你的軍隊','阿瑟拉','范德洛斯','卡斯特里安','預備部隊'], RK={veteran:'老兵',elite:'菁英'}, KEY='poe2-army';
+const blank=()=>({foe:Array(8).fill(null), teams:TEAMS.map((n,i)=>({on:i===0||i===4,list:[]})), need:0, siege:'0', fac:'卡魯', ask:false, tot:0, old:{}, guess:''}); // ask＝需求沒讀到；tot＝畫面上的總戰力；old＝哪一邊可能讀到舊畫面；guess＝裁切圖，猜的隊伍
+// un＝辨識沒把握、待確認；shot＝遊戲畫面上那一格。經過選兵視窗確認就會拿掉 un
+const clean=c=>c&&U[c.n]&&int(c.q)?{n:c.n,q:int(c.q),rank:U[c.n].ranked&&RK[c.rank]?c.rank:'regular'}:null;
+// 兵力每場都重新讀，不保存；只記住陣營和勾選的隊伍
+let S=blank(); try{ const o=JSON.parse(localStorage.getItem(KEY)); if(['卡魯','艾茲麥','馬拉克斯'].includes(o?.fac)) S.fac=o.fac; if(o?.on?.length===5) S.teams.forEach((t,i)=>{ t.on=!!o.on[i]; }); }catch{}
+const keep=()=>{ try{localStorage.setItem(KEY,JSON.stringify({fac:S.fac,on:S.teams.map(t=>t.on)}))}catch{} }; keep();
+const pic=k=>'data:image/webp;base64,'+POE2_FACES[k];
+const tile=(c,cls='')=>`<img src="${pic(U[c.n].slug)}" alt="${esc(c.n)}">${RK[c.rank]?`<img class="rk" src="${pic('_'+c.rank)}" alt="${RK[c.rank]}">`:''}<span class="q">${num(c.q)}</span>`;
+const cell=(c,attr,cls='')=>c?`<div><button type="button" class="u ${cls}${c.un?' un':''}" ${attr}${c.un?` aria-label="${esc(c.n)} ${num(c.q)}，待確認"`:''}>${tile(c)}</button><div class="nm">${esc(c.n)}</div></div>`:`<div><button type="button" class="u add ${cls}" ${attr} aria-label="加入部隊">＋</button></div>`;
+const power=a=>a.reduce((s,c)=>s+(c?c.q*U[c.n].power:0),0), pool=()=>S.teams.filter(t=>t.on).flatMap(t=>t.list);
+const unsure=(f=c=>c?.un)=>{ const i=S.foe.findIndex(f); if(i>=0) return [{foe:i},S.foe[i]]; for(const [t,x] of S.teams.entries()) if(x.on) for(const [j,c] of x.list.entries()) if(f(c)) return [{t,j},c]; return null; }; // 沒勾選的隊伍不用確認
+const off=(l,tot)=>tot&&power(l)!==tot, OLD='遊戲沒有送出新畫面，讀到的可能是舊的，請核對。', nEnemy=()=>[S.old.enemy&&OLD, S.ask&&!S.need&&'需求戰力讀不清楚，請自己填。', off(S.foe,S.tot)&&`敵方畫面上的總戰力是 ${num(S.tot)}，讀到的加起來是 ${num(power(S.foe))}，請核對每一格。`],
+  nMine=()=>[S.old.mine&&OLD, S.guess&&`圖片只有部分畫面，猜是「${S.guess}」，請核對。`, S.teams[4].on&&(S.teams[4].gap?'預備部隊中間有缺，可能被說明框擋住，把滑鼠移開再讀一次。':S.teams[4].none&&!S.teams[4].list.length&&'預備部隊讀到 0 隊；如果不是真的沒有，把滑鼠移開再讀一次。'),
+  ...S.teams.map((t,i)=>!t.on?'':t.miss&&!t.list.length?`沒看到「${TEAMS[i]}」，可能被說明框擋住，把滑鼠移開再讀一次。`:off(t.list,t.tot)?`「${TEAMS[i]}」畫面上的總戰力是 ${num(t.tot)}，讀到的加起來是 ${num(power(t.list))}，請核對有沒有漏格。`:'')], notes=()=>[...nEnemy(),...nMine()].filter(Boolean).join(' ');
+const ready=()=>S.foe.some(Boolean)&&pool().length&&!unsure()&&!notes(); // 敵我都齊、沒有要確認的，才自動排陣
+$('siege').innerHTML=[['0','不需要'],['auto','幫我選'],['1','後排第 2 格'],['2','後排第 3 格']].map(([v,l])=>`<label><input type="radio" name="sg" value="${v}">${l}</label>`).join('');
+$('upd').textContent=D.updated+' 更新';
+
+function draw(){
+  $('foe').innerHTML=[4,5,6,7].map(i=>cell(S.foe[i],`data-foe="${i}"`,'foe')).join('')+'<span class="rw">II</span>'+[0,1,2,3].map(i=>cell(S.foe[i],`data-foe="${i}"`,'foe')).join('')+'<span class="rw">I</span>';
+  $('teams').innerHTML=S.teams.map((t,i)=>`<div class="team${t.on?'':' off'}"><label><input type="checkbox" data-on="${i}"${t.on?' checked':''}>${TEAMS[i]}<small>${t.list.length?num(power(t.list))+' 戰力':'還沒有部隊'}</small></label><div class="tiles">${t.list.map((c,j)=>cell(c,`data-t="${i}" data-j="${j}"`)).join('')}${cell(null,`data-t="${i}" data-j="${t.list.length}"`)}</div></div>`).join('');
+  if(document.activeElement!==$('need')) $('need').value=S.need?num(S.need):''; $('fac').value=S.fac; document.querySelector(`[name=sg][value="${S.siege}"]`).checked=true;
+  const e=S.foe.filter(Boolean).length, p=pool(), un=[...S.foe,...p].filter(c=>c?.un).length;
+  $('g0').className=e?'ok':''; $('g0').textContent=e?'✓ 敵方':'敵方'; const m=S.teams.some(t=>t.list.length); $('g1').className=m?'ok':''; $('g1').textContent=m?'✓ 我方':'我方';
+  $('run').disabled=!e||!p.length||!!job;
+  $('sum').innerHTML=job?'排陣中…<small>約 2～5 秒</small>':!e?'還沒有敵方部隊':!p.length?'還沒有自己的部隊，或沒有勾選隊伍':`敵方 ${num(power(S.foe))}　可用 ${num(power(p))}<small>${un?`<button type="button" class="lk" id="fix">${un} 格沒把握，點這裡確認</button>`:stale?'資料改過了，按「排陣」重新計算':S.need?'需求 '+num(S.need):'沒填需求戰力，就不檢查是否達標'}</small>`;
+}
+let stale=false, job=null; // 排陣途中資料改了就中止，不顯示舊結果
+const change=()=>{ keep(); if(job){ job.terminate(); job=null; } if(!$('result').hidden){ stale=true; $('result').style.opacity=.45; } draw(); };
+
+/* 選兵視窗 */
+let at=null, sel=null;
+$('ff').innerHTML='<option value="">全部陣營</option>'+[...new Set(UL.map(u=>u.fac))].map(f=>`<option value="${esc(f)}">${f==='無'?'中立':esc(f)}</option>`).join('');
+const hay=u=>[u.n,u.slug.replace(/_/g,' '),...u.tags,...u.text,u.desc].join(' ').toLowerCase();
+function grid(){ const q=$('fq').value.trim().toLowerCase(), f=$('ff').value, a=UL.filter(u=>(!f||u.fac===f)&&(!q||hay(u).includes(q))).sort((x,y)=>q?y.n.toLowerCase().includes(q)-x.n.toLowerCase().includes(q):0);
+  $('grid').innerHTML=a.map(u=>`<div><button type="button" class="u" data-n="${esc(u.n)}" aria-pressed="${sel===u.n}" title="${esc(u.tags.join('、')+'\n'+[...u.text,u.desc].join('\n'))}"><img loading="lazy" src="${pic(u.slug)}" alt=""></button><div class="nm">${esc(u.n)}</div></div>`).join('')||'<p class="hint">找不到，換個關鍵字</p>'; sync(); }
+const sync=()=>{ $('rkw').hidden=!U[sel]?.ranked; $('ok').disabled=!sel||!int($('dq').value); };
+function open_(a,c){ at=a; sel=c?.n??null; $('fq').value=''; $('ff').value=''; $('dq').value=c?.q??''; $('dr').value=c?.rank??'regular'; $('del').hidden=!c; $('shot').hidden=!c?.shot; if(c?.shot) $('shot').firstElementChild.src=c.shot; grid(); $('dlg').showModal(); $('grid').querySelector('[aria-pressed=true]')?.scrollIntoView({block:'center'}); (c?$('dq'):$('fq')).focus(); if(c) $('dq').select(); }
+$('fq').oninput=$('ff').onchange=grid; $('dq').oninput=sync; $('cancel').onclick=()=>$('dlg').close();
+$('grid').onclick=e=>{ const b=e.target.closest('[data-n]'); if(!b) return; sel=b.dataset.n; $('grid').querySelectorAll('[data-n]').forEach(x=>x.setAttribute('aria-pressed',x===b)); sync(); $('dq').focus(); };
+$('fq').onkeydown=e=>{ if(e.key==='Enter'&&!e.isComposing&&e.keyCode!==229){ e.preventDefault(); $('grid').querySelector('[data-n]')?.click(); } };
+const put=c=>{ if(at.foe!==undefined) S.foe[at.foe]=c; else { const l=S.teams[at.t].list; if(c) l[at.j]=c; else l.splice(at.j,1); } change(); };
+$('dlg').querySelector('form').onsubmit=e=>{ if(!sel||!int($('dq').value)){ e.preventDefault(); return; } const old=at.foe!==undefined?S.foe[at.foe]:S.teams[at.t].list[at.j]; put({...clean({n:sel,q:$('dq').value,rank:$('dr').value}),shot:old?.shot});
+  if(old?.un){ const x=unsure(); if(x) setTimeout(()=>open_(...x)); else if(ready()) $('run').click(); else if(notes()) say(notes()+' 確定沒錯就按「排陣」。','bad'); } }; // 確認完一格，接著開下一格沒把握的；全部確認完就排陣
+$('sum').onclick=e=>{ if(e.target.id==='fix') open_(...unsure()); };
+$('del').onclick=()=>{ put(null); $('dlg').close(); };
+document.querySelector('main').addEventListener('click',e=>{ const b=e.target.closest('[data-foe],[data-j]'); if(!b) return; const d=b.dataset; if(d.foe!==undefined) open_({foe:+d.foe},S.foe[+d.foe]); else open_({t:+d.t,j:+d.j},S.teams[+d.t].list[+d.j]); });
+$('teams').addEventListener('change',e=>{ if(e.target.dataset.on!==undefined){ S.teams[+e.target.dataset.on].on=e.target.checked; change(); } });
+$('need').oninput=()=>{ S.need=int($('need').value); change(); }; $('need').onblur=draw;
+$('siege').onchange=e=>{ S.siege=e.target.value; change(); }; $('fac').onchange=e=>{ S.fac=e.target.value; change(); };
+const wipe=()=>{ S={...blank(),fac:S.fac,teams:S.teams.map(t=>({on:t.on,list:[]}))}; $('result').hidden=true; $('err').hidden=true; stale=false; change(); };
+$('clear').onclick=wipe;
+
+/* 計算：放在 Worker，畫面不會卡住 */
+$('run').onclick=()=>{
+  const z=unsure(c=>c&&!c.q); if(z){ say('這一格的數量沒讀到，請先填。','bad'); return open_(...z); } // 數量 0 會被當成不存在
+  const u=f=>JSON.stringify(new URL(f,location.href).href), src=URL.createObjectURL(new Blob([`self.window=self;importScripts(${u('army-data.js')},${u('army-plan.js')});onmessage=e=>{try{postMessage({r:PoePlan.plan(e.data,POE2_ARMY.units),A:PoePlan.ASSUME})}catch(x){postMessage({e:x.message})}}`],{type:'text/javascript'}));
+  const w=job=new Worker(src), end=m=>{ w.terminate(); URL.revokeObjectURL(src); job=null; $('err').hidden=!m; $('err').textContent=m||''; draw(); };
+  const foe=S.foe.slice();
+  w.onmessage=e=>{ stale=false; if(e.data.r) show(e.data.r,e.data.A,foe); end(e.data.e); if(e.data.r) $('result').scrollIntoView(); };
+  w.onerror=()=>end('計算程式載入失敗，重新整理頁面再試一次。');
+  w.postMessage({enemy:S.foe,pool:pool(),need:S.need,siege:S.siege==='0'?null:S.siege==='auto'?'auto':+S.siege,fac:S.fac}); draw();
+};
+const GUN='<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="24" r="4"/><circle cx="23" cy="24" r="4"/><path d="M5 20h22M11 20l5-9 5 9M16 11 26 4M16 11l-9 4"/></svg>';
+const POS=i=>(i<4?'前排':'後排')+'第 '+(i%4+1)+' 格';
+function show(r,A,foe){
+  const hot=new Set(r.targets.slice(0,1).flatMap(t=>t.at)), f=i=>foe[i]?`<div><div class="u foe${hot.has(i)?' hit':''}" style="cursor:default">${tile(foe[i])}</div><div class="nm">${esc(foe[i].n)}</div></div>`:'<div></div>';
+  const m=i=>i===r.block?`<div><div class="u sg">${GUN}攻城兵器</div></div>`:r.cells[i]?`<div><div class="u" style="cursor:default">${tile(r.cells[i])}</div><div class="nm">${esc(r.cells[i].n)}</div></div>`:'<div><div class="u add" style="cursor:default;font-size:13px">空</div></div>';
+  const rw=(a,g,l)=>[0,1,2,3].map(i=>g(a+i)).join('')+`<span class="rw">${l}</span>`, warn=t=>esc(t).replace(/⚠[^；]*/g,x=>`<span class="w">${x}</span>`);
+  $('result').innerHTML=`<h2><i>4</i>建議陣型</h2><p class="note">相對較佳的排法，還沒有經過實戰驗證。</p><div class="res"><div class="field"><p class="side">敵方${hot.size?'（金框＝優先擊破）':''}</p><div class="board">${rw(4,f,'II')}${rw(0,f,'I')}</div><div class="vs"></div><div class="board">${rw(0,m,'I')}${rw(4,m,'II')}</div><p class="side" style="margin:8px 0 0">我方</p></div>
+  <div><p class="pw${r.short?' no':''}">陣容戰力 <b>${num(r.power)}</b>${r.need?` ／ 需求 ${num(r.need)}`:''}<small>${r.short?`還差 ${num(r.short)}，勾選的兵排滿也不夠。${r.fill.length?'最省的補法：'+r.fill.map(x=>`${esc(x.n)} ${num(x.q)} 個（約 ${num(x.q*x.gold)} 黃金）`).join('，或 '):''}`:r.need?'達標，多出 '+num(r.power-r.need):'沒有填需求，未檢查是否達標'}${r.otherBlock?`<br>攻城兵器放${POS(r.block)}${r.otherBlock.diff<.005?'，和另一格幾乎沒差':'比另一格好'}`:''}</small></p>
+  <h3>為什麼這樣排</h3><ul class="why">${[0,1,2,3,4,5,6,7].filter(i=>r.cells[i]).map(i=>`<li><b>${esc(r.cells[i].n)}</b><i>${POS(i)}</i><br>${warn(r.why[i].join('；'))}</li>`).join('')}</ul></div></div>
+  <div class="trio"><div><h3>優先擊破</h3><ul class="why">${r.targets.map(t=>`<li><b>${esc(t.n)}</b><i>${num(t.q)}</i><br>${esc(t.why)}</li>`).join('')}</ul></div>
+  <div><h3>優先補的兵</h3><ul class="why">${r.recruit.map(t=>`<li><b>${esc(t.n)}</b><i>每個 ${num(t.gold)} 黃金</i><br>${esc(t.why)}</li>`).join('')||'<li>以這場來說，補兵幫助不大</li>'}</ul></div>
+  <div><h3>這場不建議上場</h3><ul class="why">${r.benched.slice(0,5).map(t=>`<li><b>${esc(t.n)}</b><i>${num(t.q)}</i><br>${esc(t.why)}</li>`).join('')||'<li>全部都上場了</li>'}</ul>${r.benched.length>5?`<details><summary>其餘 ${r.benched.length-5} 種</summary><ul class="why">${r.benched.slice(5).map(t=>`<li><b>${esc(t.n)}</b><i>${num(t.q)}</i><br>${esc(t.why)}</li>`).join('')}</ul></details>`:''}</div></div>
+  <details><summary>計算用了哪些假設？</summary><ul><li>部隊打最近的敵人：先打正對面的前排，倒了就打他後面或旁邊的；說明寫明「打後排／打最遠」的照說明。</li><li>沒有標明屬性的傷害都當成物理。</li><li>「無形」當成承受物理傷害 -${Math.round((1-A.intangiblePhys)*100)}%（從先祖嚮導自己的特性推測）。</li><li>相同加成不疊加；提供加成或削弱的部隊死光，效果就消失；數量再少，活著就有完整效果。</li><li>治療當成多 ${Math.round((A.heal-1)*100)}% 生命；目眩當成對方一疊少 ${Math.round((1-A.daze)*100)}% 輸出；後排近戰在前排倒下前只有 ${A.backMelee*100}% 輸出。</li><li>攻城兵器不算戰力，也不計入傷害。</li></ul></details>`;
+  $('result').hidden=false; $('result').style.opacity='';
+}
+/* 讀取遊戲畫面：擷取 → Worker 辨識 → 填進格子。畫面不上傳、不保存 */
+const video=document.createElement('video'); video.muted=true; let stream=null, eye=null, busy=false;
+const say=(t,c='')=>{ $('msg').textContent=t; $('msg').className=c; };
+const EYE=()=>{ const u=f=>JSON.stringify(new URL(f,location.href).href); return new Worker(URL.createObjectURL(new Blob([`self.window=self;importScripts(${['army-data.js','army-faces.js','army.js'].map(u)});
+const F=(async()=>{const o={};for(const k in POE2_FACES){const b=await createImageBitmap(await (await fetch('data:image/webp;base64,'+POE2_FACES[k])).blob()),x=new OffscreenCanvas(b.width,b.height).getContext('2d',{willReadFrequently:true});x.drawImage(b,0,0);const d=x.getImageData(0,0,b.width,b.height);o[k]={width:d.width,height:d.height,data:d.data}}return o})();
+onmessage=async e=>{try{postMessage({r:PoeArmy.read(e.data,null,POE2_ARMY.units,await F)})}catch(x){postMessage({e:x.message})}}`],{type:'text/javascript'}))); };
+const look=im=>new Promise((ok,no)=>{ eye??=EYE(); eye.onmessage=e=>e.data.e?no(new Error(e.data.e)):ok(e.data.r); eye.onerror=()=>{ eye=null; no(new Error('辨識程式載入失敗，重新整理頁面再試一次')); }; eye.postMessage(im); });
+async function readFrame(src,w,h,old){ // old＝可能是舊畫面
+  if(busy) return; busy=true; $('grab').disabled=true; say('辨識中，約 3～10 秒…','busy'); const slow=setTimeout(()=>say('畫面不是標準大小，或裡面沒有部隊，仔細找一次，最多約 30 秒…','busy'),14000);
+  try{
+    const c=document.createElement('canvas'); c.width=w; c.height=h; const x=c.getContext('2d',{willReadFrequently:true}); x.drawImage(src,0,0,w,h);
+    const r=await look(x.getImageData(0,0,w,h)), t=document.createElement('canvas');
+    if(r.side==='enemy'&&![...r.panels[0].I,...r.panels[0].II].some(Boolean)) throw new Error('找到敵方面板，但格子讀不到，可能畫面太暗或被擋住，再讀一次');
+    if($('dlg').open) $('dlg').close(); // 視窗指向的是舊格子
+    // 排過了再讀，就是新的一場：敵我都重來。例外：這一邊剛才有提醒要重讀，那是補讀同一場
+    const redo=!$('result').hidden&&(r.side==='enemy'?nEnemy():nMine()).some(Boolean); if(!$('result').hidden&&!redo) wipe();
+    const take=v=>{ if(!v) return null; const b=v.box; t.width=114; t.height=Math.round(114*b.h/b.w); t.getContext('2d').drawImage(c,b.x,b.y,b.w,b.h,0,0,t.width,t.height); return {n:v.n,q:v.q||0,rank:U[v.n].ranked?v.rank:'regular',un:!v.sure||!v.q,shot:t.toDataURL('image/jpeg',.9)}; };
+    if(r.side==='enemy'){
+      const p=r.panels[0], ok=p.need?.v&&p.need.score>=.75; S.foe=[...p.I,...p.II].map(take); S.need=ok?p.need.v:0; S.ask=!ok; S.siege=p.siege?'auto':'0'; S.tot=p.power.score>=.75&&p.power.v||0;
+    }else{
+      S.teams.forEach(t=>{ t.miss=false; }); for(const i of r.hidden) if(!r.guess) S.teams[i].miss=true; // 沒看到的隊伍保留這一場先前讀到的
+      S.guess=''; if(r.guess&&r.panels.length===1){ // 一隊一隊貼的裁切圖：兵種一樣就是同一隊，否則放進還空著的隊伍
+        const p=r.panels[0], k=a=>a.map(c=>c.n).join(), me=k([...p.I,...p.II].filter(Boolean)), L=S.teams.slice(0,4), i=Math.max(0,[L.findIndex(t=>k(t.list)===me),L.findIndex(t=>!t.list.length)].find(i=>i>=0)??0); p.team=i; S.teams[i].on=true; S.guess=TEAMS[i]; }
+      else if(r.guess) S.guess=r.panels.map(p=>TEAMS[p.team]).join('、');
+      for(const p of r.panels) if(S.teams[p.team]) Object.assign(S.teams[p.team],{list:[...p.I,...p.II].map(take).filter(Boolean),tot:p.power.score>=.75&&p.power.v||0});
+      if(r.reserve.length||!r.guess) Object.assign(S.teams[4],{list:r.reserve.map(take),gap:r.gap,none:!r.reserve.length});
+    }
+    S.old[r.side]=!!old;
+    change(); const n=notes(), go=ready()&&!redo;
+    say(`已讀取${r.side==='enemy'?'敵方':'我方'}。`+(n||(unsure()?'紅框的格子沒把握，請點開確認。':go?'開始排陣。':redo?`只更新了${r.side==='enemy'?'敵方':'我方'}，另一邊沿用這一場讀到的。沒問題就按「排陣」；換場請先按「全部清空」。`:r.side==='enemy'?'接著開到自己的軍隊，再讀一次。':'接著開到敵方部隊，再讀一次。')),n?'bad':'');
+    if(go) $('run').click();
+  }catch(e){ say(e.message,'bad'); }
+  finally{ clearTimeout(slow); busy=false; $('grab').disabled=false; }
+}
+if(!navigator.mediaDevices?.getDisplayMedia){ $('link').hidden=true; $('reader').querySelector('.hint').textContent='這個瀏覽器不能擷取遊戲視窗，請用電腦版 Chrome 或 Edge；或直接點下面的格子輸入。'; }
+const linked=on=>{ $('link').hidden=on; $('grab').hidden=$('relink').hidden=!on; };
+$('link').onclick=$('relink').onclick=async()=>{ try{
+  const s=await navigator.mediaDevices.getDisplayMedia({video:{frameRate:5},audio:false}); stream?.getTracks().forEach(t=>t.stop()); stream=s;
+  s.getVideoTracks()[0].onended=()=>{ if(stream===s){ stream=null; linked(false); say('遊戲視窗已中斷，請重新連接','bad'); } };
+  video.srcObject=s; await video.play(); linked(true); say('已連接。開到敵方部隊或自己的軍隊，按「讀取畫面」。');
+}catch(e){ say(e.name==='NotAllowedError'?'沒有選擇視窗，再按一次「連接遊戲視窗」':'連接失敗：'+e.message,'bad'); } };
+// 遊戲畫面一直在動：等一格新的，等不到就可能是縮到最小、停在舊畫面
+const fresh=()=>new Promise(ok=>{ if(stream.getVideoTracks()[0].muted) return ok(false); if(!video.requestVideoFrameCallback) return ok(true); video.requestVideoFrameCallback(()=>ok(true)); setTimeout(ok,1500,false); });
+$('grab').onclick=async()=>{ if(!video.videoWidth) return say('還沒收到畫面，遊戲視窗不要縮到最小','bad'); if(busy) return; const f=await fresh(); readFrame(video,video.videoWidth,video.videoHeight,!f); };
+addEventListener('paste',async e=>{ const f=[...e.clipboardData.files].find(f=>f.type.startsWith('image/')); if(!f||$('dlg').open) return; e.preventDefault(); try{ const b=await createImageBitmap(f); readFrame(b,b.width,b.height); }catch{ say('這張圖片打不開','bad'); } });
+draw();
+</script>
+</body>
+</html>
