@@ -90,6 +90,10 @@ dialog form{display:flex; flex-direction:column; max-height:min(758px,calc(100dv
 footer{color:var(--ink3); font-size:12.5px; padding:22px 0 40px}
 @media(max-width:860px){ .res{grid-template-columns:minmax(0,1fr)} }
 @media(max-width:720px){ h1{font-size:23px; margin-top:18px} .step{padding:14px} .board{gap:6px; grid-template-columns:repeat(4,minmax(0,1fr)) 18px} .field{padding:10px} .u .q{font-size:12px; line-height:17px; bottom:3px; padding:0 3px} .u .rk{width:19px; height:19px; left:3px; top:3px} .nm{font-size:11.5px} .tiles{grid-template-columns:repeat(4,minmax(0,1fr)); gap:7px} .out .btn{width:100%} .seg{display:flex; width:100%} .seg label{flex:1; text-align:center; padding:10px 4px} dialog input{font-size:16px} }
+/* 回到頂端（同首頁）：捲超過一個畫面高才出現 */
+.totop{position:fixed; right:16px; bottom:16px; z-index:40; width:46px; height:46px; border-radius:50%; border:1px solid var(--accent); background:var(--panel2); color:var(--accent); font:inherit; font-size:11.5px; font-weight:700; line-height:1.15; cursor:pointer; box-shadow:0 4px 14px rgba(0,0,0,.35); opacity:0; pointer-events:none; transform:translateY(8px); transition:opacity .2s,transform .2s}
+.totop.show{opacity:1; pointer-events:auto; transform:none}
+.totop:hover{background:var(--accent); color:#06121a}
 </style>
 </head>
 <body>
@@ -127,6 +131,7 @@ footer{color:var(--ink3); font-size:12.5px; padding:22px 0 40px}
   <section class="step" id="result" hidden></section>
   <footer>兵種資料與圖片取自 <a href="https://poe2db.tw/tw/Conquerors_of_Wraeclast" target="_blank" rel="noopener">流亡2編年史 ↗</a>（<span id="upd"></span>）。遊戲沒有公開戰鬥公式，結果是用假設的規則模擬出來的。</footer>
 </main>
+<button type="button" class="totop" id="totop" aria-label="回到頁面最上面">▲<br>頂端</button>
 
 <dialog id="dlg" aria-label="選擇部隊"><form method="dialog">
   <div class="dh"><input id="fq" type="search" placeholder="搜尋名稱、標籤、特性" aria-label="搜尋部隊" autocomplete="off"><select id="ff" aria-label="陣營"></select></div>
@@ -263,6 +268,10 @@ $('link').onclick=$('relink').onclick=async()=>{ try{
 const fresh=()=>new Promise(ok=>{ if(stream.getVideoTracks()[0].muted) return ok(false); if(!video.requestVideoFrameCallback) return ok(true); video.requestVideoFrameCallback(()=>ok(true)); setTimeout(ok,1500,false); });
 $('grab').onclick=async()=>{ if(!video.videoWidth) return say('還沒收到畫面，遊戲視窗不要縮到最小','bad'); if(busy) return; const f=await fresh(); readFrame(video,video.videoWidth,video.videoHeight,!f); };
 addEventListener('paste',async e=>{ const f=[...e.clipboardData.files].find(f=>f.type.startsWith('image/')); if(!f||$('dlg').open) return; e.preventDefault(); try{ const b=await createImageBitmap(f); readFrame(b,b.width,b.height); }catch{ say('這張圖片打不開','bad'); } });
+// 回到頂端；窄螢幕會碰到黏在底部的「排陣」列，就移到它上面
+const lift=()=>{ const b=$('totop'), r=document.querySelector('.out').getBoundingClientRect(), hit=r.right>innerWidth-70&&r.top<innerHeight-8&&r.bottom>innerHeight-70; b.style.bottom=(hit?innerHeight-r.top+8:16)+'px'; b.classList.toggle('show',scrollY>innerHeight); };
+addEventListener('scroll',lift,{passive:true}); addEventListener('resize',lift);
+$('totop').onclick=()=>scrollTo({top:0,behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'});
 draw();
 </script>
 </body>
