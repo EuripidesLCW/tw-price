@@ -17,8 +17,8 @@
   const RANK = { regular: 1, veteran: 1.5, elite: 2 }
   const row = i => i >> 2, col = i => i & 3
   const near = (a, b) => (row(a) === row(b) && Math.abs(col(a) - col(b)) === 1) || (col(a) === col(b) && row(a) !== row(b))
-  // 對齊＝同一直行、含自己。說明視窗的文字（in a line in front of, behind, left and right）看不出範圍，以實際為準：
-  // 戰場畫面 2026-12-27，戰鼓自己和身後那隊有金箭頭、同橫排的沒有；開源工具 VaalBattles 的作者也註明從戰場箭頭看到同樣結果
+  // 對齊＝同一直行、含自己。英文字面（in a line in front of, behind, left and right）像是連同排也算，但 2026-12-27 實測不是：
+  // 先祖號角手放前排第 3 格（對面沒有能抵銷的兵），只有牠自己有金箭頭，同排沒有弱點的三隊都沒有。截圖箭頭寫在 plan.test.cjs 第九段
   const lined = (a, b) => col(a) === col(b)
   const isFront = (a, b) => row(a) === 1 && b === a - 4 // b 在 a 的正前方
   const RANGE = { adjacent: near, aligned: lined, front: isFront }
