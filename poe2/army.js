@@ -76,9 +76,10 @@
         }
       }
     }
-    // 實測（有階級的兵種）：有圖示 0.79 以上、沒有的 0.49 以下，老兵和菁英相差 0.2 以上；落在中間才請使用者確認
-    const n = got.elite > got.veteran ? 'elite' : 'veteran', hi = got[n], gap = Math.abs(got.elite - got.veteran)
-    return hi > RANK_MIN ? [n, hi, hi > .7 && gap > .08] : ['regular', hi, hi < .6]
+    // 實測（有階級的兵種）：有圖示 0.79 以上、沒有的 0.49 以下，落在中間才請使用者確認
+    // 老兵（一個勾）的菁英分數總是低 0.2 以上；菁英的上面那個勾也像老兵，兩個分數會很近，所以差不多時就是菁英
+    const e = got.elite - got.veteran, n = e > -.08 ? 'elite' : 'veteran', hi = got[n]
+    return hi > RANK_MIN ? [n, hi, hi > .7 && (e > -.02 || e < -.14)] : ['regular', hi, hi < .6]
   }
 
   // ---- 數字：15×20 的字型樣本；位距 18、千分位逗號多 4.5（都以放大後的格子為準）----
@@ -88,16 +89,19 @@
   function digitAt(o, W, H, x0, y0) { const v = new Float32Array(300); for (let j = 0; j < TH; j++) for (let i = 0; i < TW; i++) { const X = x0 + i, Y = y0 + j; v[j * TW + i] = X < 0 || X >= W || Y < 0 || Y >= H ? 0 : o[Y * W + X] } const z = norm(v); let q = -1, g = 0, q2 = -1; for (let d = 0; d < 10; d++) { let s = 0; const t = DIG[d]; for (let i = 0; i < 300; i++) s += z[i] * t[i]; if (s > q) { q2 = q; q = s; g = d } else if (s > q2) q2 = s } return [q, g, q - q2] }
   function count(im, r) { // 格子下方的數量，置中
     const k = r.w / 95, o = lum(crop(im, r.x + r.w / 2 - 24 * k, r.y + 57.5 * k, 48 * k, 18 * k, 96, 36)); let best = { score: -1, m: -1, v: null, len: 0 }; const per = {}
-    const memo = new Map(), at = (x, y) => { const key = x * 100 + y; if (!memo.has(key)) memo.set(key, digitAt(o, 96, 36, x, y)); return memo.get(key) }
+    const memo = new Map(), at = (x, y) => { const key = x * 100 + y + 9; if (!memo.has(key)) memo.set(key, digitAt(o, 96, 36, x, y)); return memo.get(key) }
+    let lit = 0; for (let y = 8; y < 28; y++) for (let x = 30; x < 66; x++) lit = Math.max(lit, o[y * 96 + x]); lit = Math.min(120, lit * .55) // 多亮算有字：糊掉的畫面字比較暗
     for (let n = 1; n <= 5; n++) {
       const tot = PITCH * n + (n > 3 ? COMMA : 0)
       for (let y = 3; y <= 12; y++) {
         // 兩側緊鄰處還有字＝位數猜太少（464 只看中間會像 6）
-        const ink = x0 => { let c = 0; for (let j = 4; j < TH - 3; j++) for (let i = 0; i < 6; i++) if ((o[(y + j) * 96 + x0 + i] ?? 0) > 120) c++; return c }
-        const L = n < 4 ? ink(Math.round(48 - tot / 2 - 9)) : 9, R = n < 4 ? ink(Math.round(48 + tot / 2 + 3)) : 9
+        // 數字框剛好放 4 位。3 位數的兩側已經碰到框邊和部隊圖，有亮點不代表有字，所以還要長得像數字（框邊的直線像 1，約 .59）。不能再往內找，會碰到自己的最後一位
+        const near = sg => { let q = 0; for (let dy = -1; dy <= 1; dy++) for (let d = -3; d <= 3; d++) q = Math.max(q, at(Math.round(48 + sg * (tot / 2 + 9 - d) - TW / 2), y + dy)[0]); return q > .7 }
+        const ink = x0 => { let c = 0; for (let j = 4; j < TH - 3; j++) for (let i = 0; i < 6; i++) if ((o[(y + j) * 96 + x0 + i] ?? 0) > lit) c++; return c }
+        const side = (x0, sg) => { const c = ink(x0); return n === 3 && c > 3 && !near(sg) ? 0 : c }, L = n < 4 ? side(Math.round(48 - tot / 2 - 9), -1) : 9, R = n < 4 ? side(Math.round(48 + tot / 2 + 3), 1) : 9
         if (n < 4 && L > 3 && R > 3) continue
         let t = '', lo = 1, sum = 0, gap = 1
-        for (let i = 0; i < n; i++) { const c = Math.round(48 - tot / 2 + PITCH * (i + .5) + (n > 3 && i >= n - 3 ? COMMA : 0) - TW / 2); let q = [-1, 0]; for (let dx = -3; dx <= 3; dx++) { const z = at(c + dx, y); if (z[0] > q[0]) q = z } t += q[1]; lo = Math.min(lo, q[0]); gap = Math.min(gap, q[2]); sum += q[0] }
+        for (let i = 0; i < n; i++) { const c = Math.round(48 - tot / 2 + PITCH * (i + .5) + (n > 3 && i >= n - 3 ? COMMA : 0) - TW / 2); let q = [-1, 0]; for (let dy = -1; dy <= 1; dy++) for (let dx = -3; dx <= 3; dx++) { const z = at(c + dx, y + dy); if (z[0] > q[0]) q = z } t += q[1]; lo = Math.min(lo, q[0]); gap = Math.min(gap, q[2]); sum += q[0] }
         if (t[0] !== '0' && !(per[n]?.score >= lo)) per[n] = { v: +t, score: lo, len: n }
         // 位數越多越可信：中間那一位單獨看也會很像，所以只要每一位都夠像就取較長的
         const ok = lo > (n === 5 ? .82 : .7), m = sum / n; if (t[0] !== '0' && (ok ? n > best.len || (n === best.len && m > best.m) : !best.len && m > best.m)) best = { score: lo, m, v: +t, len: ok ? n : 0, gap, alone: L + R === 0, cut: n < 4 && (L > 3 || R > 3) }
@@ -105,7 +109,7 @@
     }
     // alts＝更長、但不夠像的讀數：有的話就不能確定位數沒少讀
     // alone＝兩側完全沒有字，位數就是確定的；cut＝有一側還有字，可能少讀一位，要使用者確認
-    return { v: best.v, score: best.cut ? 0 : best.score, gap: best.gap ?? 0, alts: best.alone ? [] : Object.values(per).filter(p => p.len > best.len && p.score > .5).map(p => p.v) }
+    return { v: best.v, score: best.cut ? 0 : best.score, gap: best.gap ?? 0, alts: best.alone ? [] : Object.values(per).filter(p => p.len > best.len && p.score > (p.len === 5 ? .7 : .5)).map(p => p.v) }
   }
   // 一行數字（總戰力、需求）：位置和字級不固定，滑動找最長的一串
   function line(im, x, y, w, h, heights) {
@@ -138,7 +142,7 @@
     if (m < EMPTY && top[0].score < .6) return null // 真的兵 0.95 以上，空格 0.4 以下
     const q = count(im, r)
     const [rk, rs, rsure] = units.find(u => u.n === top[0]?.n)?.ranked ? rank(im, r, faces) : ['regular', 1, true] // 編年史只有部分兵種有階級
-    const known = top[0].score >= SURE && top[0].score - top[1].score >= GAP && rsure, solid = known && q.score >= .7 && q.gap >= .12 // known＝兵種和階級確定；solid＝數字也夠清楚
+    const known = top[0].score >= SURE && top[0].score - top[1].score >= GAP && rsure, solid = known && q.score >= .75 && q.gap >= .12 // known＝兵種和階級確定；solid＝數字也夠清楚（.75：真實截圖都在 .77 以上，太糊而讀錯的多半更低）
     return { box: r, n: top[0]?.n ?? null, q: q.v, known, qg: q.gap, alts: q.alts, rank: rk, rs, top, qs: q.score, sure: solid && !q.alts.length }
   }
   // 介面大小跟著遊戲畫面高度走。視窗模式擷取到的圖多了標題列、邊框，所以要扣掉常見的高度；差一點點沒關係，fit() 會校正
