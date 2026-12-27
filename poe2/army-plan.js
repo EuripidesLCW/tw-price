@@ -5,22 +5,21 @@
 (function (root) {
   const ASSUME = {
     weak: 2, resist: .5,        // 編年史：剋弱點 +100%、遇抗性 -50%（野獸承受閃電 +100% 就是「閃電脆弱」，不重複算）
-    intangiblePhys: .1,         // 「無形」沒有文字定義；先祖嚮導自己的「承受物理 -90%」圖示檔名就叫 Intangible，推測相同
-    infuse: 1.25,               // 相鄰施法者灌注火焰／閃電：傷害提高多少沒有寫；遇到弱點再加乘
-    infuseWeak: 1.6,
+    intangiblePhys: .1,         // 英文圖示名稱就是 Intangible＝90% less Physical Damage Taken
     heal: 1.2,                  // 治療相鄰友軍：量沒有寫，當成多 20% 生命
     daze: .5,                   // 目眩「無法還擊」：持續時間沒有寫，當成目標少一半輸出，只影響一疊
     backMelee: 1,               // 前排還在時，後排近戰能打到人的比例；三場實戰比對
-    backThrown: .5,             // 投擲型（射程有限）在後排；資料少，.5～.9 都說得通
-    foe: 1.55,                  // 敵方強度（生命和傷害都乘）：每場不同，三場實戰反推約 .8、1.25、1.55，可能和地圖詞、魔法／稀有怪有關。挑陣型用偏強的
-    foeMid: 1.25, foeLow: .85,   // 顯示損失範圍用：一般、偏弱
+    backThrown: .8,             // 投擲型（射程有限）在後排；三場實戰比對
+    foe: 1.65,                  // 敵方強度（生命和傷害都乘）：每場不同，三場實戰反推約 .95、1.2、1.65，可能和地圖詞、魔法／稀有怪有關。挑陣型用偏強的
+    foeMid: 1.2, foeLow: .95,   // 顯示損失範圍用：一般、偏弱
     steps: 40,                  // 模擬長度；一步＝每個兵攻擊一次
   }
   const RANK = { regular: 1, veteran: 1.5, elite: 2 }
   const row = i => i >> 2, col = i => i & 3
   const near = (a, b) => (row(a) === row(b) && Math.abs(col(a) - col(b)) === 1) || (col(a) === col(b) && row(a) !== row(b))
-  // 對齊＝同一排或同一行，不含自己。編年史說明視窗原文：「位於某支部隊前方、後方、左側和右側同一直線上的部隊」
-  const lined = (a, b) => a !== b && (row(a) === row(b) || col(a) === col(b))
+  // 對齊＝同一直行、含自己。說明視窗的文字（in a line in front of, behind, left and right）看不出範圍，以實際為準：
+  // 戰場畫面 2026-12-27，戰鼓自己和身後那隊有金箭頭、同橫排的沒有；開源工具 VaalBattles 的作者也註明從戰場箭頭看到同樣結果
+  const lined = (a, b) => col(a) === col(b)
   const isFront = (a, b) => row(a) === 1 && b === a - 4 // b 在 a 的正前方
   const RANGE = { adjacent: near, aligned: lined, front: isFront }
 
@@ -33,7 +32,7 @@
       return { i, u, q: c.q, dmg: c.q * u.dmg * k * (u.hits || 1) * alone * v, life: c.q * u.life * k * alone * v, buffs: {}, melee: u.tags.includes('近戰'), phys: u.taken?.phys ?? 1 }
     })
     for (const a of s) if (a) {
-      for (const [area, fx] of a.u.aura || []) for (const b of s) if (b && b !== a && RANGE[area](a.i, b.i)) {
+      for (const [area, fx] of a.u.aura || []) for (const b of s) if (b && RANGE[area](a.i, b.i)) {
         if (fx === 'meleeFire' || fx === 'meleeLightning') { if (b.melee) (b.buffs[fx] ??= []).push(a.i) } else (b.buffs[fx] ??= []).push(a.i)
       }
       if (a.u.heal) for (const b of s) if (b && b !== a && near(a.i, b.i)) (b.buffs.heal ??= []).push(a.i)
@@ -41,11 +40,13 @@
     return s
   }
   // a 打 d 的倍率（不含友軍加成和灌注；ghost＝d 處於「無形」）
-  function hit(a, d, noBlock, ghost) {
+  // el＝被灌注的屬性：英文是 Empowers Adjacent Melee Troops with Fire Damage，套用「火焰傷害」的定義（弱點 ×2，不受物理減傷影響）。
+  // Empowers 是強化，所以和原本的傷害取較高者，遇到抗性不倒扣（clash() 的 Math.max；VaalBattles 也這樣解讀）
+  function hit(a, d, noBlock, ghost, el = a.u.el) {
     if (a.u.unholy && d.u.noUnholy) return 0 // 皇家騎士「不會受到不潔魔法的傷害」
     let m = 1
     for (const t in a.u.vs || {}) if (d.u.tags.includes(t)) m *= a.u.vs[t]
-    if (a.u.el) m *= d.u.weak.includes(a.u.el) ? ASSUME.weak : d.u.res.includes(a.u.el) ? ASSUME.resist : 1
+    if (el) m *= d.u.weak.includes(el) ? ASSUME.weak : d.u.res.includes(el) ? ASSUME.resist : 1
     else m *= (ghost ? Math.min(d.phys, ASSUME.intangiblePhys) : d.phys) * (d.u.res.includes('phys') && !d.u.taken?.phys ? ASSUME.resist : 1)
     if (!a.melee && d.u.taken?.ranged && !noBlock) m *= d.u.taken.ranged
     return m
@@ -82,7 +83,7 @@
     // 雙方都換算成「剩下的戰力 ÷ 敵方原本戰力」：用比例會讓小隊占便宜（死光也不扣分）
     const pw = S.map(a => a.map(x => x ? x.q * x.u.power : 0)), ref = pw[1].reduce((a, b) => a + b, 0) || 1
     const val = s => { let t = 0; for (let i = 0; i < 8; i++) if (pw[s][i] && hp[s][i] > 0) t += pw[s][i] * hp[s][i] / life[s][i]; return t / ref }
-    const inf = (d, e) => d ? d.u.weak.includes(e) ? ASSUME.infuseWeak : ASSUME.infuse : 1, IF = S.map(a => a.map(d => inf(d, 'fire'))), IL = S.map(a => a.map(d => inf(d, 'lightning')))
+    const EL = e => S.map((a, s) => a.map((x, i) => x && x.melee ? S[1 - s].map((d, j) => d ? hit(x, d, false, false, e) : 0) : null)), IF = EL('fire'), IL = EL('lightning')
     let lead = 0, keep = 0
     const on = (s, x, fx) => { const b = x.buffs[fx]; if (!b) return false; for (const j of b) if (hp[s][j] > 0) return true; return false }
     const alive = (s, src) => { if (src) for (const j of src) if (hp[s][j] > 0) return true; return false } // 削弱和加成一樣：來源死光就失效
@@ -99,7 +100,7 @@
           for (const j of ORDER[a.u.target || 'front'][i]) { // 打死了，多的傷害轉給下一個
             if (o[j] <= out[1 - s][j]) continue
             const d0 = S[1 - s][j].u.taken, shut = !a.melee && d0?.ranged && row(j) === 0 && brk[s][j] && !(hp[s][j] > 0) ? d0.ranged : 1 // 破盾的兵倒了，盾牌恢復
-            const m = shut * (ghost[1 - s][j] ? G : M)[s][i][j] * soft[1 - s][j] * (fire ? IF[1 - s][j] : 1) * (bolt ? IL[1 - s][j] : 1); if (!m) continue
+            const m = shut * Math.max((ghost[1 - s][j] ? G : M)[s][i][j], fire ? IF[s][i][j] : 0, bolt ? IL[s][i][j] : 0) * soft[1 - s][j]; if (!m) continue
             const left = o[j] - out[1 - s][j]; if (d * m <= left) { out[1 - s][j] += d * m; break } out[1 - s][j] = o[j]; d -= left / m
           }
         }
@@ -151,24 +152,25 @@
   }
 
   const list = a => [...new Set(a)].slice(0, 3).join('、')
-  const FXN = { inspired: '鼓舞（傷害 +50%）', exalted: '振奮（傷害 +100%）', endurance: '耐力（生命 +50%）', intangible: '無形（推測物理傷害 -90%）', meleeFire: '火焰灌注', meleeLightning: '閃電灌注', heal: '治療' }
+  const FXN = { inspired: '鼓舞（傷害 +50%）', exalted: '振奮（傷害 +100%）', endurance: '耐力（生命 +50%）', intangible: '無形（物理傷害 -90%）', meleeFire: '火焰灌注', meleeLightning: '閃電灌注', heal: '治療' }
   function reasons(cells, i, my, foe, M, U) {
     const a = my[i], out = [], en = foe.filter(Boolean); if (!a) return out
+    const el = d => [d.buffs.meleeFire && 'fire', d.buffs.meleeLightning && 'lightning'].filter(Boolean) // 被灌注的屬性
     const strong = en.filter(d => hit(a, { ...d, phys: 1, u: { ...d.u, taken: undefined } }) >= 1.9)
     if (strong.length) out.push(`對${list(strong.map(d => d.u.n))}傷害加倍`)
-    const tot = en.reduce((s, d) => s + d.dmg, 0), phys = en.filter(d => !d.u.el).reduce((s, d) => s + d.dmg, 0) / tot, rng = en.filter(d => !d.melee).reduce((s, d) => s + d.dmg, 0) / tot
-    if ((a.phys < 1 || a.buffs.intangible) && phys > .3) out.push(`${a.buffs.intangible ? '站在先祖嚮導前面，推測' : ''}承受物理傷害 -${Math.round((1 - (a.buffs.intangible ? ASSUME.intangiblePhys : a.phys)) * 100)}%，敵方有 ${Math.round(phys * 100)}% 傷害是物理`)
+    const tot = en.reduce((s, d) => s + d.dmg, 0), phys = en.filter(d => !d.u.el && !el(d).length).reduce((s, d) => s + d.dmg, 0) / tot, rng = en.filter(d => !d.melee).reduce((s, d) => s + d.dmg, 0) / tot
+    if ((a.phys < 1 || a.buffs.intangible) && phys > .3) out.push(`${a.buffs.intangible ? '站在先祖嚮導前面，' : ''}承受物理傷害 -${Math.round((1 - (a.buffs.intangible ? ASSUME.intangiblePhys : a.phys)) * 100)}%，敵方有 ${Math.round(phys * 100)}% 傷害是物理`)
     if (a.u.taken?.ranged && rng > .15) out.push(`遠程傷害 -75%，敵方有 ${Math.round(rng * 100)}% 傷害是遠程`)
-    for (const [area, fx] of a.u.aura || []) { const to = my.filter(b => b && b !== a && RANGE[area](i, b.i) && (b.melee || !fx.startsWith('melee'))); if (to.length) out.push(`給${list(to.map(b => b.u.n))}${FXN[fx]}`) }
+    for (const [area, fx] of a.u.aura || []) { const to = my.filter(b => b && b !== a && RANGE[area](i, b.i) && (b.melee || !fx.startsWith('melee'))); if (to.length) out.push(`給${area === 'aligned' ? '同一直行的' : ''}${list(to.map(b => b.u.n))}${FXN[fx]}`) }
     if (a.u.heal) { const to = my.filter(b => b && near(i, b.i)); if (to.length) out.push(`治療${list(to.map(b => b.u.n))}`) }
-    const got = Object.entries(a.buffs).filter(([f]) => f !== 'intangible').map(([f, by]) => `${list(by.map(j => my[j].u.n))}的${FXN[f]}`); if (got.length) out.push('得到' + got.join('、'))
+    const got = Object.entries(a.buffs).filter(([f, by]) => f !== 'intangible' && by.some(j => j !== i)).map(([f, by]) => `${list(by.filter(j => j !== i).map(j => my[j].u.n))}的${FXN[f]}`); if (got.length) out.push('得到' + got.join('、'))
     for (const [area, fx] of a.u.curse || []) if (fx === 'siphoned') { const to = en.filter(d => col(d.i) === col(i)); if (to.length) out.push(`讓同一行的${list(to.map(d => d.u.n))}生命減半`) } else if (fx === 'noBlock') { const to = en.filter(d => col(d.i) === col(i) && row(d.i) === 0 && d.u.taken?.ranged); if (to.length) out.push(`擊破${list(to.map(d => d.u.n))}的盾牌`) }
     if (a.u.target) out.push(a.u.target === 'back' ? '直接打敵方後排' : '打最遠的敵人')
     if (row(i) === 1 && !a.melee) out.push('遠程放後排，先由前排擋')
     if (!out.length) out.push(row(i) ? '提供戰力與輸出' : a.u.life / a.u.power >= 110 ? `耐打（每個生命 ${a.u.life.toLocaleString('en-US')}），負責擋前排` : '補滿前排，分攤傷害') // 77 種兵的生命÷戰力中位數是 92
     if (a.u.dies) out.push('⚠ 這種兵打完整批會死亡')
     if (a.u.keeps) out.push('陣亡也不會從軍隊移除')
-    const danger = en.filter(d => M[1][d.i][i] >= 1.9); if (danger.length) out.push(`⚠ 被${list(danger.map(d => d.u.n))}剋制`)
+    const danger = en.filter(d => Math.max(M[1][d.i][i], ...el(d).map(e => hit(d, a, false, false, e))) >= 1.9); if (danger.length) out.push(`⚠ 被${list(danger.map(d => d.u.n))}剋制`)
     return out
   }
 
@@ -195,7 +197,7 @@
       const g = (u.aura || []).map(x => FXN[x[1]]); if (g.length) why.push(`提供${g.join('、')}`)
       if (u.heal) why.push('會治療友軍')
       if (u.life <= 200) why.push(`每個生命只有 ${u.life}`)
-      if (ds.length > 1 && g.length) why.push(`${ds.length} 疊都要打掉才會失效`)
+      if (u.aura?.some(x => x[0] === 'aligned')) why.push('只加成同一直行'); else if (ds.length > 1 && g.length) why.push(`${ds.length} 疊都要打掉才會失效`)
       if (u.weak.length) why.push('怕' + u.weak.map(w => ({ fire: '火焰', cold: '冰冷', lightning: '閃電' }[w] || w)).join('、'))
       return { at: ds.map(d => d.i), n: u.n, q: ds.reduce((s, d) => s + d.q, 0), v: Math.max(gain, 0) / eff, why: why.join('，') || '輸出高' }
     }).sort((a, b) => b.v - a.v).slice(0, 3)
