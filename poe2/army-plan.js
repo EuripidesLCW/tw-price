@@ -11,7 +11,8 @@
     heal: 1.2,                  // 治療相鄰友軍：量沒有寫，當成多 20% 生命
     daze: .5,                   // 目眩「無法還擊」：持續時間沒有寫，當成目標少一半輸出，只影響一疊
     backMelee: .5,              // 前排還在時，後排近戰能打到人的比例
-    backThrown: .8,             // 投擲型（射程有限）在後排
+    backThrown: .9,             // 投擲型（射程有限）在後排；兩場實戰比對，.9～1 最接近
+    foe: 1.5,                   // 敵方傷害倍率：原因不明，但兩場實戰都要約 1.5 才對得上（1.4 太樂觀，1.6 第二場會變成打輸）
     steps: 40,                  // 模擬長度；一步＝每個兵攻擊一次
   }
   const RANK = { regular: 1, veteran: 1.5, elite: 2 }
@@ -47,13 +48,13 @@
     if (!a.melee && d.u.taken?.ranged && !noBlock) m *= d.u.taken.ranged
     return m
   }
-  // 攻擊順序：打最近的（距離＝隔幾行＋前後排），一樣近先打前排。2026-12-27 實戰：前排第 4 格倒了，後排第 4 格跟著全滅；「前排全倒才打後排」解釋不了
+  // 攻擊順序：先打同一行（前排倒了接著打他身後），再打旁邊的行。2026-12-27 兩場實戰一起比對，比「前排全倒才打後排」「打最近的」都準
   // 特別寫明「打後排／打最遠」的照說明
   const ORDER = (() => {
     const o = { front: [], back: [], far: [] }
     for (let i = 0; i < 8; i++) {
       const c = col(i), by = j => Math.abs(col(j) - c), all = [0, 1, 2, 3, 4, 5, 6, 7]
-      o.front[i] = [...all].sort((a, b) => row(a) + by(a) - row(b) - by(b) || row(a) - row(b) || a - b)
+      o.front[i] = [...all].sort((a, b) => by(a) - by(b) || row(a) - row(b) || a - b)
       o.back[i] = [...all].sort((a, b) => row(b) - row(a) || by(a) - by(b) || a - b)
       o.far[i] = [...all].sort((a, b) => row(b) - row(a) || by(b) - by(a) || a - b)
     }
@@ -61,7 +62,7 @@
   })()
 
   // keep＝整場平均保住的我方戰力（評估「先打掉哪一疊」用）
-  function clash(mine, foe) {
+  function clash(mine, foe, steps = ASSUME.steps) {
     const S = [mine, foe], M = [[], []], G = [[], []], brk = [mine, foe].map(a => [0, 1, 2, 3].map(j => a[j]?.u.curse?.some(c => c[1] === 'noBlock'))), dz = [[], []], sip = [[], []], life = [[], []], hp = [[], []]
     for (const s of [0, 1]) for (let i = 0; i < 8; i++) { const x = S[s][i]; life[s][i] = x ? x.life : 0 }
     for (const s of [0, 1]) for (const a of S[s]) if (a) {
@@ -83,7 +84,7 @@
     let lead = 0, keep = 0
     const on = (s, x, fx) => { const b = x.buffs[fx]; if (!b) return false; for (const j of b) if (hp[s][j] > 0) return true; return false }
     const alive = (s, src) => { if (src) for (const j of src) if (hp[s][j] > 0) return true; return false } // 削弱和加成一樣：來源死光就失效
-    for (let step = 0; step < ASSUME.steps; step++) {
+    for (let step = 0; step < steps; step++) {
       const out = [Array(8).fill(0), Array(8).fill(0)]; let live = [0, 0]
       // 同一種加成不疊加；鼓舞與振奮不同名，兩者相乘。生命加成換算成少受傷害，來源一死就失效
       const soft = [0, 1].map(s => S[s].map(x => x ? (on(s, x, 'endurance') ? 1 / 1.5 : 1) * (on(s, x, 'heal') ? 1 / ASSUME.heal : 1) * (alive(1 - s, sip[s][x.i]) ? 2 : 1) : 1)), ghost = [0, 1].map(s => S[s].map(x => x && on(s, x, 'intangible')))
@@ -91,7 +92,7 @@
         const o = hp[1 - s], frontUp = hp[s][0] > 0 || hp[s][1] > 0 || hp[s][2] > 0 || hp[s][3] > 0
         for (let i = 0; i < 8; i++) if (hp[s][i] > 0) {
           live[s]++; const a = S[s][i]
-          let d = a.dmg * hp[s][i] / life[s][i] * (alive(1 - s, dz[s][i]) ? ASSUME.daze : 1) * (on(s, a, 'inspired') ? 1.5 : 1) * (on(s, a, 'exalted') ? 2 : 1); if (row(i) && frontUp && a.melee) d *= a.u.thrown ? ASSUME.backThrown : ASSUME.backMelee
+          let d = (s ? ASSUME.foe : 1) * a.dmg * hp[s][i] / life[s][i] * (alive(1 - s, dz[s][i]) ? ASSUME.daze : 1) * (on(s, a, 'inspired') ? 1.5 : 1) * (on(s, a, 'exalted') ? 2 : 1); if (row(i) && frontUp && a.melee) d *= a.u.thrown ? ASSUME.backThrown : ASSUME.backMelee
           const fire = on(s, a, 'meleeFire'), bolt = on(s, a, 'meleeLightning')
           for (const j of ORDER[a.u.target || 'front'][i]) { // 打死了，多的傷害轉給下一個
             if (o[j] <= out[1 - s][j]) continue
@@ -101,11 +102,11 @@
           }
         }
       }
-      if (!live[0] || !live[1]) { lead += (val(0) - val(1)) * (ASSUME.steps - step); keep += val(0) * (ASSUME.steps - step); break }
+      if (!live[0] || !live[1]) { lead += (val(0) - val(1)) * (steps - step); keep += val(0) * (steps - step); break }
       for (const s of [0, 1]) for (let i = 0; i < 8; i++) hp[s][i] = Math.max(0, hp[s][i] - out[s][i])
       lead += val(0) - val(1); keep += val(0)
     }
-    return { score: .6 * (val(0) - val(1)) + .4 * lead / ASSUME.steps, keep: keep * ref / ASSUME.steps, left: hp.map((h, s) => h.map((v, i) => life[s][i] ? v / life[s][i] : 0)), M }
+    return { score: .6 * (val(0) - val(1)) + .4 * lead / steps, keep: keep * ref / steps, left: hp.map((h, s) => h.map((v, i) => life[s][i] ? v / life[s][i] : 0)), M }
   }
 
   const key = c => c.n + '|' + (c.rank || 'regular')
@@ -208,8 +209,12 @@
       return { n: u.n, q, gold: price(u), gain: v - res.score, why: str.length ? `對${list(str.map(d => d.u.n))}傷害加倍` : u.taken?.phys ? '耐物理' : u.aura || u.heal ? '強化友軍' : bulk(u) }
     }).filter(r => r.gain > 0).sort((a, b) => b.gain - a.gain).slice(0, 5)
     const short = Math.max(0, need - power)
+    // 打到分出勝負（評分只看 40 步）；會不會險勝：敵方再強 15% 還贏不贏
+    const wins = r => r.left[0].some(x => x > 0) && r.left[1].every(x => !(x > 0)), k = ASSUME.foe; end = clash(my, foe, 1000); let hard; try { ASSUME.foe = k * 1.15; hard = clash(my, foe, 1000) } finally { ASSUME.foe = k }
+    const left = cells.map((c, i) => c && !U[c.n].dies ? end.left[0][i] : 0) // dies＝戰鬥結束時死亡
     return {
-      cells, power, need, short, block: best.block, score: res.score, left: res.left, maxPower: best.maxP,
+      win: wins(end), close: wins(end) && !wins(hard), remain: cells.reduce((s, c, i) => s + (c ? c.q * U[c.n].power * left[i] : 0), 0) / power,
+      cells, power, need, short, block: best.block, score: res.score, left, maxPower: best.maxP,
       why: cells.map((c, i) => c ? reasons(cells, i, my, foe, res.M, U) : []), benched, targets, recruit,
       fill: short ? units.filter(u => price(u) < Infinity && !u.dies).map(u => { const add = empty.length || cells.some(c => c && c.n === u.n && c.rank === 'regular') ? 0 : Math.min(...cells.filter(Boolean).map(c => c.q * U[c.n].power)), q = Math.ceil((short + add) / u.power); return { n: u.n, q, gold: price(u) } }).sort((a, b) => a.q * a.gold - b.q * b.gold).slice(0, 3) : [],
       otherBlock: runs[1] ? { block: runs[1].block, diff: runs[0].v - runs[1].v } : null,
