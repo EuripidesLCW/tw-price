@@ -157,7 +157,7 @@
   const COMMON = [1, 4 / 3, 2, 5 / 6, 2 / 3]
   // side＝null：自動分辨敵方／我方。同一倍率兩邊都找，先吻合的算；都不夠吻合才各讀一次，取兵種比較像的
   function which(im) {
-    for (const s of [...FULL(im), ...COMMON]) { if (im.height / s < 200 || im.width / s < 380) continue; const [e, m] = ['enemy', 'mine'].map(d => findStrips(im, d, s, .6)[0]?.score ?? 0); if (Math.max(e, m) >= .985) return e > m ? 'enemy' : 'mine' }
+    for (const s of [...FULL(im), ...COMMON]) { if (im.height / s < 200 || im.width / s < 345) continue; const [e, m] = ['enemy', 'mine'].map(d => findStrips(im, d, s, .6)[0]?.score ?? 0); if (Math.max(e, m) >= .985) return e > m ? 'enemy' : 'mine' }
     return null
   }
   // 倍率差 1%，離標記最遠的格子就偏 4px，數字會讀錯。用各格部隊圖的實際位移反推精確的倍率和位置
@@ -193,7 +193,7 @@
       if (!got) throw new Error('畫面裡找不到部隊。請開到遠征節點（敵方）或軍隊管理（我方）再讀一次'); return got
     }
     const TEAM = 224.3, G = GEO[side], top = h => h[0]?.score ?? 0; let hits = []
-    let t0 = Date.now(); const tryScales = (list, stop) => { for (const s of list) { if (Date.now() - t0 > LIMIT) return; if (im.height / s < 200 || im.width / s < 380) continue; const h = findStrips(im, side, s, .6).filter(p => p.score > .8); if (top(h) > top(hits)) hits = h; if (top(hits) >= stop) return } }
+    let t0 = Date.now(); const tryScales = (list, stop) => { for (const s of list) { if (Date.now() - t0 > LIMIT) return; if (im.height / s < 200 || im.width / s < 345) continue; const h = findStrips(im, side, s, .6).filter(p => p.score > .8); if (top(h) > top(hits)) hits = h; if (top(hits) >= stop) return } }
     // 先當成全螢幕；不夠吻合（裁切過、視窗有標題列）再試常見解析度，最後才整段掃，掃到後細修倍率
     tryScales(FULL(im), .985)
     if (top(hits) < .985) {
