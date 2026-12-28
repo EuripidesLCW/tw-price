@@ -17,6 +17,7 @@ POE2 查價頁是獨立的一塊，放在網站的 `/poe2/`。與 POE1 程式碼
 | `uniques-poe2.js` | 傳奇物品價格資料；狀態存在 `cache/uniques-state.json`，每次執行從狀態重新產生。repo 留一份當備援 | ✅（備援）|
 | `filter.html`、`filter.js` | 過濾器調整頁：上傳過濾器 → 只留勾選的裝備、依台服價升降級 → 下載（全在瀏覽器處理）。`filter.test.cjs` 是測試（`node filter.test.cjs [data-poe2.js]`，用這台電腦的 FilterBlade 檔驗證），不用上傳 | ✅（update.yml 的 `cp` 清單要有）|
 | `army.html`、`army.js`、`army-plan.js`、`army-data.js`、`army-faces.js` | 排兵頁（瓦爾克拉斯征服者）：擷取遊戲視窗或 Ctrl+V → 辨識敵我部隊（`army.js`）→ 排陣（`army-plan.js`，假設集中在 `ASSUME`）。全在瀏覽器處理，兵力不保存 | ✅（update.yml 的 `cp` 清單要有）|
+| `rumour.html`、`rumour.js`、`rumour-data.js` | 島嶼傳言頁：Ctrl+V 截圖 → 認出傳言 → 島和建議。資料改 `rumour-list.json` 後跑 `python rumour-build.py`，測試 `node rumour.test.cjs` | ✅（新增檔案時，update.yml 的 `cp` 和 `sed` 清單都要加）|
 | `army-build.mjs` | 從流亡2編年史產生 `army-data.js`、`army-faces.js`；改版後手動執行 `node army-build.mjs`，遇到沒看過的特性會報錯且不覆寫 | ✅ |
 | `army-test/` | 測試與截圖，只放本機，不要複製到 tw-price | ❌ |
 | `DEPLOY.md` | 本說明 | ✅ |
@@ -44,7 +45,7 @@ POE2 查價頁是獨立的一塊，放在網站的 `/poe2/`。與 POE1 程式碼
         timeout-minutes: 6
       - run: |
           mkdir _site && cp index.html data.js ... _site/
-          mkdir _site/poe2 && cp poe2/index.html poe2/data-poe2.js poe2/desc-poe2.js poe2/hist-poe2.js poe2/uniques-poe2.js poe2/filter.html poe2/filter.js poe2/army.html poe2/army.js poe2/army-plan.js poe2/army-data.js poe2/army-faces.js _site/poe2/   # ← 新增
+          mkdir _site/poe2 && cp poe2/index.html poe2/data-poe2.js poe2/desc-poe2.js poe2/hist-poe2.js poe2/uniques-poe2.js poe2/filter.html poe2/filter.js poe2/army.html poe2/army.js poe2/army-plan.js poe2/army-data.js poe2/army-faces.js poe2/army-eg-enemy.webp poe2/army-eg-mine.webp poe2/rumour.html poe2/rumour.js poe2/rumour-data.js _site/poe2/   # ← 新增
 ```
 
 - 台服 API 維護或格式變動時，腳本往回最多找 48 小時，找不到就 exit 1、不覆寫 `data-poe2.js`。雲端會先重試一次，仍失敗就沿用快取裡上一次成功的資料（`cache/last/`），沒有才用 repo 的備援；POE1 照常發布。

@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>島嶼傳言 · 台服 POE2</title>
+<link rel="icon" type="image/png" href="https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQ3VycmVuY3lNb2RWYWx1ZXMiLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/2986e220b3/CurrencyModValues.png">
+<meta name="theme-color" content="#0a0e13">
+<meta name="description" content="未知海域的島嶼傳言：貼上截圖，看會到哪幾座島、有什麼、值不值得用探險日誌。資料只在瀏覽器處理。">
+<script>try{if(localStorage.getItem('theme')==='light')document.documentElement.dataset.theme='light'}catch{}</script>
+<style>
+:root{
+  --bg:#0a0e13; --bg2:#0d141d; --panel:#111a24; --panel2:#16202c; --panel3:#1b2735;
+  --line:rgba(120,170,210,.13); --line2:rgba(120,170,210,.26);
+  --ink:#dce7f1; --ink2:#9db2c6; --ink3:#7a8ea2;
+  --accent:#4fb6d8; --accent2:#2f8fb2; --glow:rgba(79,182,216,.20);
+  --gold:#d8b45a;                       /* 神聖石計價 */
+  --exc:#9cc4e4;                        /* 崇高石計價（銀藍，與金色一眼區分） */
+  --up:#ee6b5e; --down:#4fc98a;   /* 台灣慣例：紅漲綠跌（同 POE1） */
+  --radius:12px; --maxw:1240px;
+  --serif:"Iowan Old Style","Palatino Linotype","Noto Serif TC",Georgia,serif;
+  --sans:"Inter","Segoe UI","Noto Sans TC",system-ui,sans-serif;
+}
+html[data-theme="light"]{
+  --bg:#e9eef3; --bg2:#eef3f8; --panel:#f7fafd; --panel2:#eef4f9; --panel3:#e5edf4;
+  --line:rgba(40,80,110,.16); --line2:rgba(40,80,110,.28);
+  --ink:#16222e; --ink2:#3e5163; --ink3:#55697d;
+  --accent:#1f84a8; --accent2:#2f8fb2; --glow:rgba(31,132,168,.14);
+  --gold:#7d5c12; --exc:#25608a;
+  --up:#c0321f; --down:#0e7443;
+}
+
+[hidden]{display:none!important}
+*{box-sizing:border-box}
+body{margin:0; font:15px/1.6 var(--sans); color:var(--ink); background:radial-gradient(1200px 520px at 15% -8%, var(--bg2), transparent 55%), var(--bg); min-height:100vh; -webkit-font-smoothing:antialiased}
+a{color:var(--accent)}
+button,input{font:inherit}
+:focus-visible{outline:2px solid var(--accent); outline-offset:2px}
+.wrap{max-width:920px; margin:0 auto; padding:0 18px}
+header{border-bottom:1px solid var(--line)}
+.topbar{display:flex; align-items:center; gap:12px; height:60px}
+.brand{display:flex; align-items:center; gap:10px; font-family:var(--serif); font-size:19px; color:var(--ink); text-decoration:none; white-space:nowrap}
+.brand img{width:26px; height:26px} .brand b{color:var(--accent); font-weight:600}
+.back{margin-left:auto; font-size:14px; text-decoration:none; padding:9px 0}
+h1{font:600 26px/1.3 var(--serif); margin:26px 0 4px}
+.lead{margin:0 0 20px; color:var(--ink2); max-width:44em}
+.step{border:1px solid var(--line); border-radius:var(--radius); background:var(--panel); padding:16px 18px; margin-bottom:14px}
+.step h2{font-size:16px; margin:0 0 2px; font-weight:700} .step h2 i{font:600 15px var(--serif); color:var(--accent); margin-right:8px}
+.hint{font-size:13px; color:var(--ink3); margin:0 0 12px}
+.bar{display:flex; flex-wrap:wrap; align-items:center; gap:10px 18px}
+.btn{border:1px solid var(--line2); border-radius:9px; min-height:40px; padding:0 15px; background:var(--bg2); color:var(--ink2); cursor:pointer} .btn:hover{color:var(--ink); border-color:var(--accent2)}
+.btn.go{background:var(--accent); border-color:var(--accent); color:#06121a; font-weight:700; min-height:44px; padding:0 24px} .btn:disabled{opacity:.4; cursor:not-allowed}
+#msg{margin:12px 0 0; font-size:14px; color:var(--ink2)} #msg.bad{color:var(--up)} #msg.busy::before{content:""; display:inline-block; width:13px; height:13px; margin-right:8px; vertical-align:-2px; border:2px solid var(--line2); border-top-color:var(--accent); border-radius:50%; animation:sp .8s linear infinite} @keyframes sp{to{transform:rotate(1turn)}} @media(prefers-reduced-motion:reduce){ #msg.busy::before{animation-duration:4s} }
+kbd{font:600 12px/1 inherit; padding:2px 6px; border:1px solid var(--line2); border-radius:5px; background:var(--bg2)}
+
+.ver{margin-left:12px; font:500 13px system-ui,sans-serif; letter-spacing:0; color:var(--ink3); vertical-align:middle} .ver.ok{color:var(--down)} .ver button{font:inherit; font-weight:700; color:var(--up); background:none; border:1px solid currentColor; border-radius:6px; padding:5px 10px; cursor:pointer}
+.go{display:grid; grid-template-columns:minmax(0,1fr) 250px; gap:22px; align-items:center} .go p{margin:0 0 12px}
+.mock{margin:0} .mock div{outline:2px dashed var(--accent); outline-offset:4px; border-radius:3px; background:#a39d90; color:#17140f; text-align:center; font-size:14px; padding:9px 10px 5px} .mock b{display:block; width:62%; margin:0 auto 3px; background:#6f8985; color:#f2f4f1; font-weight:500; font-size:15px; line-height:27px; border-radius:2px} .mock span{display:block; line-height:29px} .mock span+span{border-top:1px solid #7d776b} .mock figcaption{margin-top:10px; font-size:12.5px; color:var(--ink3); text-align:center}
+.sea{border:1px solid var(--line2); border-radius:var(--radius); background:var(--panel); margin-bottom:14px; overflow:hidden} .sea.top{border-color:var(--gold)}
+.sea header{display:flex; flex-wrap:wrap; align-items:center; gap:4px 12px; padding:12px 18px; background:var(--panel2); border-bottom:1px solid var(--line)} .sea h2{margin:0; font-size:16px} .say{font-weight:700} .say.s3{color:var(--gold)} .say.s2{color:var(--accent)} .say.s1{color:var(--ink3)} .sea .x{margin-left:auto; border:0; background:none; color:var(--ink3); cursor:pointer; min-height:36px; padding:0 6px; font-size:13px} .sea .x:hover{color:var(--up)}
+.isle{display:grid; grid-template-columns:172px minmax(0,1fr) auto; gap:4px 18px; align-items:start; padding:13px 18px} .isle+.isle{border-top:1px solid var(--line)} .isle b{display:block; font-size:16px} .isle small{color:var(--ink3); font-size:13px} .isle p{margin:0; color:var(--ink2)} .isle.s1 b{font-weight:500}
+.isle select{font:inherit; font-size:14px; width:100%; max-width:100%; min-height:36px; color:var(--ink2); background:var(--bg2); border:1px solid var(--line2); border-radius:8px; padding:0 6px; margin-bottom:5px} .isle.un select{border-color:var(--up); box-shadow:0 0 0 1px var(--up)} .un em{font-style:normal; font-size:12.5px; color:var(--up)}
+.tg{justify-self:end; white-space:nowrap; font-size:12.5px; line-height:24px; padding:0 10px; border-radius:99px; border:1px solid var(--line2); color:var(--ink3)} .tg.s3{border-color:var(--gold); color:var(--gold)} .tg.s2{border-color:var(--accent2); color:var(--accent)}
+.all h3{font-size:14px; margin:20px 0 0; color:var(--ink2)} .all .isle{padding:12px 0} .all .isle small.r{font-size:14px; color:var(--ink2)} .src{font-size:13px; color:var(--ink3); margin:16px 0 0}
+footer{color:var(--ink3); font-size:12.5px; padding:22px 0 40px}
+@media(max-width:720px){ h1{font-size:23px; margin-top:18px} .step{padding:14px} .go{grid-template-columns:minmax(0,1fr)} .mock{max-width:260px} .isle{grid-template-columns:minmax(0,1fr) auto; padding:12px 14px} .isle p{grid-column:1/-1; grid-row:2} .sea header{padding:10px 14px} }
+</style>
+</head>
+<body>
+<header><div class="wrap topbar"><a class="brand" href="./"><img alt="" src="https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQ3VycmVuY3lNb2RWYWx1ZXMiLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/2986e220b3/CurrencyModValues.png"><span>台服通貨 <b>POE2</b></span></a><a class="back" href="./">← 回價格表</a></div></header>
+<main class="wrap">
+  <h1>島嶼傳言 <small class="ver" id="ver"></small></h1>
+  <p class="lead">用探險日誌之前，先看這片未知海域會到哪幾座島。</p>
+
+  <section class="step go">
+    <div>
+      <h2>貼上截圖</h2>
+      <p class="hint">滑鼠移到未知海域，用 <kbd>Win＋Shift＋S</kbd> 截圖，回到這頁按 <kbd>Ctrl＋V</kbd>。可以連續貼好幾片海域來比較，截圖不會上傳。</p>
+      <div class="bar"><button class="btn" id="add">手動選傳言</button><button class="btn" id="clear" hidden>全部清空</button></div>
+      <p id="msg" role="status"></p>
+    </div>
+    <figure class="mock"><div><b>島嶼傳言</b><span>無盡懸崖……</span><span>墮落的起源……</span><span>硫酸！</span></div><figcaption>截到青色標題和下面三行。截整個螢幕也可以</figcaption></figure>
+  </section>
+
+  <div id="seas"></div>
+
+  <section class="step all">
+    <h2>全部 20 條傳言</h2>
+    <p class="hint">每條傳言固定對應一座島。海域裡也可能有傳言沒提到的島或普通地圖。</p>
+    <div id="all"></div>
+    <p class="src">傳言、島名、頭目和加成數字來自 <a href="https://poe2db.tw/tw/Island_Rumours" target="_blank" rel="noopener">流亡2編年史</a>；換界石階級和地下區域來自 <a href="https://cfnboost.com/blog/path-of-exile-2/guides/poe-2-island-rumours-guide" target="_blank" rel="noopener">cfnboost 攻略</a>。「優先」是參考攻略和玩家回報排的，不是官方數據。</p>
+  </section>
+  <footer>非官方工具，和 Grinding Gear Games 無關。</footer>
+</main>
+<script src="rumour-data.js?v=__VER__"></script>
+<script>
+const $=i=>document.getElementById(i), L=POE2_RUMOUR.list, esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const WORD={3:'優先',2:'看需求',1:'一般'}, tier=r=>r.tier?`換界石 T${r.tier} 以上`:'';
+const isle=(r,first)=>`${first}<p>${esc(r.what)}${r.tier?`<br><small>${tier(r)}</small>`:''}</p><span class="tg s${r.star}">${r.tag||WORD[r.star]}</span>`;
+$('all').innerHTML=[['boss','頭目島','不會獲得或失去經驗值'],['map','特殊地圖',''],['grand','大型探險島','']].map(([k,t,n])=>`<h3>${t}${n?'（'+n+'）':''}</h3>`+L.filter(r=>r.kind===k).map(r=>`<div class="isle s${r.star}">${isle(r,`<div><small class="r">${esc(r.t)}</small><b>${esc(r.isle)}</b></div>`)}</div>`).join('')).join('');
+
+/* 海域：每片最多三條，i＝第幾條傳言、null＝沒有 */
+let seas=[], no=0;
+const got=s=>s.rows.filter(r=>r.i!==null).map(r=>L[r.i]), rate=s=>got(s).map(r=>r.star).sort((a,b)=>b-a), better=(a,b)=>{ for(let i=0;i<3;i++) if((a[i]||0)!==(b[i]||0)) return (a[i]||0)>(b[i]||0); return false; };
+const verdict=s=>{ const g=got(s), m=Math.max(0,...g.map(r=>r.star)), t=k=>[...new Set(g.filter(r=>r.star===k).map(r=>r.tag))].join('、'); return !m?[1,'還沒選傳言']:m===3?[3,'值得用日誌：'+t(3)]:m===2?[2,'看需求：'+t(2)]:[1,'都是一般島，先看別的海域']; };
+function draw(){
+  const best=seas.length>1?seas.reduce((a,b)=>better(rate(b),rate(a))?b:a):null, only=best&&seas.filter(s=>!better(rate(best),rate(s))).length===1;
+  $('clear').hidden=!seas.length;
+  $('seas').innerHTML=seas.map(s=>{ const [k,v]=verdict(s); return `<article class="sea${only&&s===best?' top':''}"><header><h2>第 ${s.no} 片海域${only&&s===best?'（最推薦）':''}</h2><span class="say s${k}">${v}</span><button class="x" data-x="${s.no}">移除</button></header>${s.rows.map((r,j)=>{ if(r.i===null&&!r.un&&s.rows.findIndex(x=>x.i===null)<j) return ''; /* 空的只留一列，用來補 */ const o=r.i===null?null:L[r.i];
+    const pick=`<div><select data-s="${s.no}" data-j="${j}" aria-label="第 ${j+1} 條傳言"><option value="">${r.i===null?"＋ 補一條傳言":"（沒有）"}</option>${L.map((x,i)=>`<option value="${i}"${i===r.i?' selected':''}>${esc(x.t)}</option>`).join('')}</select>${r.un?`<em>${o?'不太確定，請和遊戲核對':'這行讀不到，可能被擋住'}</em>`:''}${o?`<b>${esc(o.isle)}</b>`:''}</div>`;
+    return `<div class="isle${o?' s'+o.star:''}${r.un?' un':''}">${o?isle(o,pick):pick}</div>`; }).join('')}</article>`; }).join('');
+}
+const push=rows=>{ while(rows.length<3) rows.push({i:null}); seas.unshift({no:++no,rows}); draw(); };
+$('add').onclick=()=>{ push([]); $('seas').querySelector('select').focus(); };
+$('clear').onclick=()=>{ seas=[]; no=0; say(''); draw(); };
+$('seas').onclick=e=>{ const x=e.target.dataset.x; if(x){ seas=seas.filter(s=>s.no!==+x); draw(); } };
+$('seas').onchange=e=>{ const d=e.target.dataset, s=seas.find(s=>s.no===+d.s); s.rows[d.j]={i:e.target.value===''?null:+e.target.value}; draw(); $('seas').querySelector(`[data-s="${d.s}"][data-j="${d.j}"]`).focus(); };
+
+/* 貼上：在 Worker 辨識，畫面不會卡住；圖片不離開瀏覽器 */
+const say=(t,c='')=>{ $('msg').textContent=t; $('msg').className=c; };
+let eye=null, line=Promise.resolve();
+const look=im=>new Promise((ok,bad)=>{
+  if(!eye){ const u=f=>JSON.stringify(new URL(f+'?v=__VER__',location.href).href); eye=new Worker(URL.createObjectURL(new Blob([`self.window=self;importScripts(${u('rumour-data.js')},${u('rumour.js')});onmessage=e=>{try{const r=PoeRumour.read(e.data,POE2_RUMOUR);postMessage({r:[...r],cut:r.cut})}catch(x){postMessage({e:x.message})}}`],{type:'text/javascript'}))); }
+  eye.onmessage=e=>e.data.e?bad(new Error(e.data.e)):ok(e.data); eye.onerror=()=>{ eye=null; bad(new Error('辨識程式載入失敗，重新整理頁面再試一次')); }; eye.postMessage(im);
+});
+async function read(f){
+  say('辨識中，約 2～4 秒…','busy');
+  try{
+    const b=await createImageBitmap(f).catch(()=>{ throw new Error('這張圖片打不開'); }), c=document.createElement('canvas'); c.width=b.width; c.height=b.height; const x=c.getContext('2d'); x.drawImage(b,0,0);
+    const {r,cut}=await look(x.getImageData(0,0,c.width,c.height));
+    if(!r.length) throw new Error(cut?'下面三行沒有截到，往下多截一點再貼一次':'看得到標題，但讀不到傳言。可以按「手動選傳言」');
+    push(r.map(o=>({i:o.i,un:!o.sure}))); const n=r.filter(o=>o.i!==null).length, hid=r.length-n; say(`讀到 ${n} 條傳言。`+(hid?`有 ${hid} 行被擋住或太模糊，請把滑鼠移開重截，或在紅框自己選。`:'')+(cut?'下面還有幾行沒截到，結果可能不完整。':'')+(r.some(o=>o.i!==null&&!o.sure)?'紅框的不太確定，請和遊戲核對。':''),cut||hid?'bad':'');
+  }catch(e){ say(e.message,'bad'); }
+}
+addEventListener('paste',e=>{ const f=[...e.clipboardData.files].find(f=>f.type.startsWith('image/')); if(!f) return say('剪貼簿裡沒有圖片，先用 Win＋Shift＋S 截圖','bad'); e.preventDefault(); line=line.then(()=>read(f)); }); // 連續貼就排隊
+</script>
+<script>
+// 版本：部署時換成提交編號與時間（update.yml），再跟網站的 version.json 比對；做法同 POE1 首頁。JS 檔也帶 ?v=，不會新頁面配舊程式
+(()=>{ const V='__VER__', T=+'__VERT__', el=$('ver');
+  if(V.startsWith('__')){ el.textContent='本機測試版'; return; }
+  const md=t=>{ const d=new Date(t*1000), p=n=>String(n).padStart(2,'0'); return `${d.getMonth()+1}/${d.getDate()} ${p(d.getHours())}:${p(d.getMinutes())}`; }, me=`版本 ${V}（${md(T)}）`;
+  el.textContent=me;
+  const check=async()=>{ try{
+    const j=await (await fetch('../version.json?t='+Date.now(),{cache:'no-store'})).json();
+    if(j.v===V||j.t<=T){ el.className='ver ok'; el.textContent=`✓ 最新版　${me}`; return; }
+    el.className='ver'; el.innerHTML=`<button type="button">有新版本 ${esc(j.v)}，按這裡更新</button>`; el.title=`目前是${me}`;
+    el.firstChild.onclick=()=>{ const u=new URL(location.href); u.searchParams.set('v',j.v); location.replace(u); };
+  }catch{} }; // 連不上就只顯示版本
+  check(); setInterval(check,5*60e3); })();
+</script>
+</body>
+</html>

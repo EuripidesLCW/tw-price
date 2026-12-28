@@ -268,7 +268,8 @@ body.sheet .totop{display:none}
 .pip{display:flex; flex-direction:column; gap:8px; padding:10px} .pip .rates{order:0; flex:none; margin:0; gap:6px} .pip .nm b.hasdesc{cursor:inherit; text-decoration:none} .pip .rate{flex:1 1 0; min-width:0; padding:5px 4px; text-align:center}
 .pip input{all:unset; box-sizing:border-box; width:100%; height:42px; padding:0 12px; border:1px solid var(--line2); border-radius:9px; background:var(--panel2); color:var(--ink); font-size:14px} .pip input:focus{border-color:var(--accent)}
 .pip .msg{font-size:12.5px; line-height:1.6; color:var(--ink2); padding:0 2px} .pip .msg b{color:var(--ink)} .pip .msg.miss b{color:var(--up)}
-@media(max-width:760px){ .topbar .toolbtn{display:none} .toolbtn.m{display:flex; min-height:44px; margin:0 0 10px} }
+.topbar .toolbtn{padding:0 10px} .topbar .toolbtn+.toolbtn{margin-left:-6px} .topbar .brand{white-space:nowrap}
+.tools{display:none} @media(max-width:1300px){ .topbar a.toolbtn{display:none} .tools{display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; margin:0 0 10px} .toolbtn.m{display:flex; justify-content:center; min-height:44px; padding:0 6px} } @media(max-width:1180px){ .tools small{display:none} } @media(max-width:760px){ .topbar .toolbtn{display:none} }
 .tool .soon{margin-left:auto; flex:none; white-space:nowrap; font-size:11.5px; color:var(--accent); border:1px solid var(--line2); border-radius:999px; padding:2px 8px}
 footer{border-top:1px solid var(--line); margin-top:26px; padding:18px 0 42px; color:var(--ink3); font-size:12px; line-height:1.7}
 footer b{color:var(--ink2)}
@@ -380,9 +381,10 @@ footer b{color:var(--ink2)}
     </a>
     <div class="rates" id="rates" aria-label="通貨匯率"></div>
     <div class="spacer"></div>
-    <a class="toolbtn" href="filter.html" title="只看要的裝備、依台服價格改分級">🧩 過濾器調整</a>
-    <a class="toolbtn" href="army.html" title="征服者：讀取遊戲畫面，排出克制對方的陣型">⚔️ 排兵</a>
-    <button type="button" class="toolbtn" id="pipBtn" title="開一個永遠在最上層的小視窗：遊戲裡 Ctrl+C 複製物品，點小窗按 Ctrl+V 就看到價格" hidden>📌 置頂小窗</button>
+    <a class="toolbtn" href="filter.html" title="只看要的裝備、依台服價格改分級">過濾器</a>
+    <a class="toolbtn" href="army.html" title="征服者：讀取遊戲畫面，排出克制對方的陣型">排兵</a>
+    <a class="toolbtn" href="rumour.html" title="未知海域：貼上截圖，看會到哪幾座島、值不值得用探險日誌">島嶼傳言</a>
+    <button type="button" class="toolbtn" id="pipBtn" title="開一個永遠在最上層的小視窗：遊戲裡 Ctrl+C 複製物品，點小窗按 Ctrl+V 就看到價格" hidden>置頂小窗</button>
     <nav class="gameswitch" aria-label="遊戲切換">
       <a href="../">POE1</a>
       <a href="./" class="on">POE2</a>
@@ -433,8 +435,11 @@ footer b{color:var(--ink2)}
     </div>
 
 
-    <a class="toolbtn m" href="filter.html">🧩 過濾器調整<small>只看要的裝備、依台服價改分級</small></a>
-    <a class="toolbtn m" href="army.html">⚔️ 排兵<small>征服者：排出克制對方的陣型</small></a>
+    <div class="tools">
+      <a class="toolbtn m" href="filter.html">🧩 過濾器調整<small>只看要的裝備、依台服價改分級</small></a>
+      <a class="toolbtn m" href="army.html">⚔️ 排兵<small>征服者：排出克制對方的陣型</small></a>
+      <a class="toolbtn m" href="rumour.html">🏝️ 島嶼傳言<small>貼截圖看未知海域有什麼</small></a>
+    </div>
     <div class="stamp" id="stamp"></div>
     <div class="mkt" id="mkt"></div>
     <div class="legend">價格＝掛單賣參考價 · <span class="stale">灰色</span><span class="tag-age">幾小時前</span> 不是最新一小時的成交 · <span class="thinlg">淡色</span> 只有 1 小時有成交，僅供參考 · <span style="color:var(--up)">紅▲漲</span> <span style="color:var(--down)">綠▼跌</span></div>
