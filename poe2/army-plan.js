@@ -10,8 +10,8 @@
     daze: .5,                   // 目眩「無法還擊」：持續時間沒有寫，當成目標少一半輸出，只影響一疊
     backMelee: 1,               // 前排還在時，後排近戰能打到人的比例；三場實戰比對
     backThrown: .8,             // 投擲型（射程有限）在後排；三場實戰比對
-    foe: 1.65,                  // 敵方強度（生命和傷害都乘）：每場不同，四場實戰反推約 .8、.95、1.2、1.65，可能和魔法／稀有怪地圖詞有關（魔法怪 +150% 那場 1.65；只有怪物生命、暴擊詞那場 .8），只有兩場有地圖詞可比。挑陣型用偏強的
-    foeMid: 1.2, foeLow: .8,   // 顯示損失範圍用：一般、偏弱
+    foe: 1.65,                  // 挑陣型用的敵方強度（生命和傷害都乘）：每場不同，五場實戰反推約 .8、.95、1.2、1.65、2，可能和魔法／稀有怪地圖詞有關（魔法怪 +150% 那場 1.65；只有怪物生命、暴擊詞那場 .8），只有兩場有地圖詞可比。挑陣型用偏強的
+    foeHigh: 2, foeMid: 1.2, foeLow: .8, // 顯示損失範圍用：最強、一般、偏弱
     steps: 40,                  // 模擬長度；一步＝每個兵攻擊一次
   }
   const RANK = { regular: 1, veteran: 1.5, elite: 2 }
@@ -216,7 +216,7 @@
     // 打到分出勝負（評分只看 40 步）。敵方強度每場不同，分別算偏強、一般、偏弱
     const wins = r => r.left[0].some(x => x > 0) && r.left[1].every(x => !(x > 0)), k = ASSUME.foe
     const at = f => { try { ASSUME.foe = f; const r = clash(my, foe, 1000), l = cells.map((c, i) => c && !U[c.n].dies ? r.left[0][i] : 0); return { win: wins(r), left: l, remain: cells.reduce((s, c, i) => s + (c ? c.q * U[c.n].power * l[i] : 0), 0) / power } } finally { ASSUME.foe = k } } // dies＝戰鬥結束時死亡
-    const hard = at(k), avg = at(ASSUME.foeMid), easy = at(ASSUME.foeLow), left = avg.left
+    const hard = at(ASSUME.foeHigh), avg = at(ASSUME.foeMid), easy = at(ASSUME.foeLow), left = avg.left
     return {
       win: avg.win, close: avg.win && !hard.win, remain: avg.remain, range: [hard.win ? hard.remain : 0, easy.win ? easy.remain : 0],
       cells, power, need, short, block: best.block, score: res.score, left, maxPower: best.maxP,
