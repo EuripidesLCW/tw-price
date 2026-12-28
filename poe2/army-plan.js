@@ -10,8 +10,8 @@
     daze: .5,                   // 目眩「無法還擊」：持續時間沒有寫，當成目標少一半輸出，只影響一疊
     backMelee: 1,               // 前排還在時，後排近戰能打到人的比例；三場實戰比對
     backThrown: .8,             // 投擲型（射程有限）在後排；三場實戰比對
-    foe: 1.65,                  // 挑陣型用的敵方強度（生命和傷害都乘）：每場不同，五場實戰反推約 .8、.95、1.2、1.65、2，可能和魔法／稀有怪地圖詞有關（魔法怪 +150% 那場 1.65；只有怪物生命、暴擊詞那場 .8），只有兩場有地圖詞可比。挑陣型用偏強的
-    foeHigh: 2, foeMid: 1.2, foeLow: .8, // 顯示損失範圍用：最強、一般、偏弱
+    foe: 1.65,                  // 挑陣型用的敵方強度（生命和傷害都乘）：每場不同，六場實戰反推約 .8、.95、1.2、1.65、2、2.5，高的三場敵方都有象龜＋戰鼓族裔＋遭制服的巨獸，可能和魔法／稀有怪地圖詞有關（魔法怪 +150% 那場 1.65；只有怪物生命、暴擊詞那場 .8），只有兩場有地圖詞可比。挑陣型用偏強的
+    foeHigh: 2.5, foeMid: 1.4, foeLow: .8, // 顯示損失範圍用：最強、一般、偏弱
     steps: 40,                  // 模擬長度；一步＝每個兵攻擊一次
   }
   const RANK = { regular: 1, veteran: 1.5, elite: 2 }
@@ -122,13 +122,22 @@
   }
   const powerOf = (cells, U) => cells.reduce((s, c) => s + (c ? c.q * U[c.n].power : 0), 0)
 
+  // 挑陣型：打得贏就比誰死的兵少（戰力計，結束時會死的兵算死），不比剩多少——剩多少會變成帶越多越好。打不贏才看 score
+  function worth(my, foe) {
+    const k = ASSUME.foe, ref = foe.reduce((s, x) => s + (x ? x.q * x.u.power : 0), 0) || 1
+    const at = f => { ASSUME.foe = f; const r = clash(my, foe, 1000); return r.left[1].some(x => x > 0) ? { score: clash(my, foe).score } : { win: 1, loss: my.reduce((s, x, i) => s + (x ? x.q * x.u.power * (x.u.dies ? 1 : 1 - r.left[0][i]) : 0), 0) / ref } }
+    try { // 先求贏，再求敵方更強時也贏，最後才比死多少；1e3＝贏的一定排在輸的前面
+      const a = at(k); if (!a.win) return a.score; const b = at(ASSUME.foeHigh)
+      return b.win ? 2e3 - a.loss - b.loss : 1e3 - a.loss
+    } finally { ASSUME.foe = k }
+  }
   function search(types, foe, need, block, U, opt) {
     const free = [0, 1, 2, 3, 4, 5, 6, 7].filter(i => i !== block), tp = types.map(t => t.q * U[t.n].power), n = types.length
     const maxP = tp.slice().sort((a, b) => b - a).slice(0, free.length).reduce((a, b) => a + b, 0), goal = Math.min(need || 0, maxP), memo = new Map()
     const evalS = slots => {
       const k = slots.join(); if (memo.has(k)) return memo.get(k)
       let p = 0; const used = new Set(); for (const t of slots) if (t >= 0 && !used.has(t)) { used.add(t); p += tp[t] }
-      const v = p < goal ? -10 - (goal - p) / (goal || 1) : clash(build(toCells(slots, types), U), foe).score; memo.set(k, v); return v
+      const v = p < goal ? -10 - (goal - p) / (goal || 1) : worth(build(toCells(slots, types), U), foe); memo.set(k, v); return v
     }
     let seed = 7; const rnd = m => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return (seed >> 8) % m }
     const order = tp.map((p, i) => i).sort((a, b) => tp[b] - tp[a]); let best = null
@@ -139,10 +148,11 @@
       let cur = evalS(s), go = true
       while (go) { // 每輪找出最好的一步：交換位置，或換一種兵
         go = false; let bs = null, bv = cur + 1e-6
+        // 兵種夠多就不留空格：留空格在模擬裡損失更少，但靠的是「多的傷害轉給誰」這個假設，敵方很強時反而會輸
         const test = z => { const v = evalS(z); if (v > bv) { bv = v; bs = z } }
         for (let a = 0; a < free.length; a++) {
           for (let b = a + 1; b < free.length; b++) if (s[free[a]] !== s[free[b]]) { const z = s.slice(); [z[free[a]], z[free[b]]] = [z[free[b]], z[free[a]]]; test(z) }
-          for (let t = -1; t < n; t++) if (t !== s[free[a]] && (t < 0 || (s.filter(x => x === t).length < 2 && types[t].q >= 2))) { const z = s.slice(); z[free[a]] = t; test(z) }
+          for (let t = n < free.length ? -1 : 0; t < n; t++) if (t !== s[free[a]] && (t < 0 || (s.filter(x => x === t).length < 2 && types[t].q >= 2))) { const z = s.slice(); z[free[a]] = t; test(z) }
         }
         if (bs) { bs.forEach((v, i) => { s[i] = v }); cur = bv; go = true }
       }
