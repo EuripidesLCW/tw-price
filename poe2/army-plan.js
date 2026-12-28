@@ -10,8 +10,10 @@
     daze: .5,                   // 目眩「無法還擊」：持續時間沒有寫，當成目標少一半輸出，只影響一疊
     backMelee: 1,               // 前排還在時，後排近戰能打到人的比例；三場實戰比對
     backThrown: .8,             // 投擲型（射程有限）在後排；三場實戰比對
-    foe: 1.65,                  // 挑陣型用的敵方強度（生命和傷害都乘）：每場不同，六場實戰反推約 .8、.95、1.2、1.65、2、2.5，高的三場敵方都有象龜＋戰鼓族裔＋遭制服的巨獸，可能和魔法／稀有怪地圖詞有關（魔法怪 +150% 那場 1.65；只有怪物生命、暴擊詞那場 .8），只有兩場有地圖詞可比。挑陣型用偏強的
-    foeHigh: 2.5, foeMid: 1.4, foeLow: .8, // 顯示損失範圍用：最強、一般、偏弱
+    byPower: .8,                // 編年史的生命和傷害是單次攻擊，沒有攻擊速度和範圍，直接用會低估遠程兵。所以往遊戲給的戰力拉 80%（0＝不修正）：遠程平均 ×2.2，近戰 ×.9，象龜 ×1。
+                                // 開源工具 VaalBattles 也這樣修（85%）。六場實戰：各場調好敵方強度後，單格誤差 .082 → .064，但進步大多來自第 6 場，還要更多實戰確認
+    foe: 1.65,                  // 挑陣型用的敵方強度（生命和傷害都乘）：每場不同，六場反推約 .67、.87、1.22、1.24、1.29、2.16，取偏保守的值；差異可能和魔法／稀有怪地圖詞有關
+    foeHigh: 2.2, foeMid: 1.2, foeLow: .7, // 顯示損失範圍用：最強、一般、偏弱
     steps: 40,                  // 模擬長度；一步＝每個兵攻擊一次
   }
   const RANK = { regular: 1, veteran: 1.5, elite: 2 }
@@ -28,7 +30,7 @@
     const vamps = cells.filter(c => c && U[c.n].vamp).length
     const s = cells.map((c, i) => {
       if (!c || !c.q) return null
-      const u = U[c.n], k = RANK[c.rank || 'regular'], alone = u.alone && !cells.some((o, j) => o && near(i, j)) ? u.alone : 1, v = u.vamp ? 1 + u.vamp * (vamps - 1) : 1
+      const u = U[c.n], k = RANK[c.rank || 'regular'] * (20 * u.power / Math.sqrt(u.life * u.dmg)) ** ASSUME.byPower, alone = u.alone && !cells.some((o, j) => o && near(i, j)) ? u.alone : 1, v = u.vamp ? 1 + u.vamp * (vamps - 1) : 1
       return { i, u, q: c.q, dmg: c.q * u.dmg * k * (u.hits || 1) * alone * v, life: c.q * u.life * k * alone * v, buffs: {}, melee: u.tags.includes('近戰'), phys: u.taken?.phys ?? 1 }
     })
     for (const a of s) if (a) {
