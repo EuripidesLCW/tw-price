@@ -117,10 +117,13 @@
   const key = c => c.n + '|' + (c.rank || 'regular')
   // 合併同兵種同階級；排進 k 格就平分
   function group(pool) { const m = new Map(); for (const c of pool) if (c.q > 0) { const k = key(c), o = m.get(k); if (o) o.q += c.q; else m.set(k, { n: c.n, rank: c.rank || 'regular', q: c.q }) } return [...m.values()] }
+  // 有加成的兵另外列一種「只放 1 隻」（one＝本隊的編號），最多四格：加成跟數量無關。巴哈「T15 戰場圖 0 戰損」影片：每個前排後面放 1 隻嚮導就夠
+  const withOnes = (types, U) => [...types, ...types.flatMap((t, i) => U[t.n].aura && !U[t.n].dies && t.q > 8 ? [{ ...t, q: 1, one: i }] : [])]
   function toCells(slots, types) {
     const k = {}; for (const t of slots) if (t >= 0) k[t] = (k[t] || 0) + 1
     const seen = {}
-    return slots.map(t => { if (t < 0) return null; const T = types[t], i = seen[t] = (seen[t] || 0) + 1, base = Math.floor(T.q / k[t]); return { n: T.n, rank: T.rank, q: base + (i <= T.q - base * k[t] ? 1 : 0), t } })
+    return slots.map(t => { if (t < 0) return null; const T = types[t]; if (T.one >= 0) return { n: T.n, rank: T.rank, q: 1, t: T.one, one: true }
+      const q = T.q - slots.filter(x => types[x]?.one === t).length, i = seen[t] = (seen[t] || 0) + 1, base = Math.floor(q / k[t]); return { n: T.n, rank: T.rank, q: base + (i <= q - base * k[t] ? 1 : 0), t } })
   }
   const powerOf = (cells, U) => cells.reduce((s, c) => s + (c ? c.q * U[c.n].power : 0), 0)
 
@@ -133,8 +136,9 @@
       return b.win ? 2e3 - a.loss - b.loss : 1e3 - a.loss
     } finally { ASSUME.foe = k }
   }
-  function search(types, foe, need, block, U, opt) {
-    const free = [0, 1, 2, 3, 4, 5, 6, 7].filter(i => i !== block), tp = types.map(t => t.q * U[t.n].power), n = types.length
+  function search(real, foe, need, block, U, opt) {
+    const types = withOnes(real, U), many = (s, t) => s.filter(x => x === t).length < (types[t].one >= 0 ? 4 : 2) && (types[t].one >= 0 || types[t].q >= 2)
+    const free = [0, 1, 2, 3, 4, 5, 6, 7].filter(i => i !== block), tp = types.map(t => t.one >= 0 ? 0 : t.q * U[t.n].power), n = types.length
     const maxP = tp.slice().sort((a, b) => b - a).slice(0, free.length).reduce((a, b) => a + b, 0), goal = Math.min(need || 0, maxP), memo = new Map()
     const evalS = slots => {
       const k = slots.join(); if (memo.has(k)) return memo.get(k)
@@ -145,7 +149,7 @@
     const order = tp.map((p, i) => i).sort((a, b) => tp[b] - tp[a]); let best = null
     for (let r = 0; r < (opt.restarts ?? 10); r++) {
       const s = Array(8).fill(-1); const f = free.slice(); for (let i = f.length - 1; i > 0; i--) { const j = rnd(i + 1); [f[i], f[j]] = [f[j], f[i]] }
-      f.forEach((c, i) => { const t = i < n ? order[i] : rnd(n); s[c] = i < n || (types[t].q >= 2 && s.filter(x => x === t).length < 2) ? t : -1 })
+      f.forEach((c, i) => { const t = i < n ? order[i] : rnd(n); s[c] = i < n || many(s, t) ? t : -1 })
       if (r === 0) f.forEach((c, i) => { s[c] = i < n ? order[i] : -1 })
       let cur = evalS(s), go = true
       while (go) { // 每輪找出最好的一步：交換位置，或換一種兵
@@ -154,7 +158,7 @@
         const test = z => { const v = evalS(z); if (v > bv) { bv = v; bs = z } }
         for (let a = 0; a < free.length; a++) {
           for (let b = a + 1; b < free.length; b++) if (s[free[a]] !== s[free[b]]) { const z = s.slice(); [z[free[a]], z[free[b]]] = [z[free[b]], z[free[a]]]; test(z) }
-          for (let t = n < free.length ? -1 : 0; t < n; t++) if (t !== s[free[a]] && (t < 0 || (s.filter(x => x === t).length < 2 && types[t].q >= 2))) { const z = s.slice(); z[free[a]] = t; test(z) }
+          for (let t = real.length < free.length ? -1 : 0; t < n; t++) if (t !== s[free[a]] && (t < 0 || many(s, t))) { const z = s.slice(); z[free[a]] = t; test(z) }
         }
         if (bs) { bs.forEach((v, i) => { s[i] = v }); cur = bv; go = true }
       }
@@ -191,12 +195,13 @@
     if (!foe.some(Boolean)) throw new Error('還沒有敵方部隊'); if (!types.length) throw new Error('還沒有可用的兵')
     const blocks = input.siege === 'auto' ? [5, 6] : input.siege ? [4 + input.siege] : [-1]
     const runs = blocks.map(b => search(types, foe, input.need, b, U, opt)).sort((a, b) => b.v - a.v), best = runs[0]
-    const cells = toCells(best.s, types), my = build(cells, U), res = clash(my, foe), power = powerOf(cells, U), need = input.need || 0
-    const used = new Set(cells.filter(Boolean).map(c => c.t))
+    const cells = toCells(best.s, withOnes(types, U)), my = build(cells, U), res = clash(my, foe), power = powerOf(cells, U), need = input.need || 0
+    const used = new Set(cells.filter(c => c && !c.one).map(c => c.t)), ones = new Set(cells.filter(c => c?.one).map(c => c.t))
     // 沒上場的：硬換上去會差多少，並說明原因
-    const benched = types.map((t, i) => ({ t, i })).filter(x => !used.has(x.i)).map(({ t }) => {
+    const benched = types.map((t, i) => ({ t, i })).filter(x => !used.has(x.i)).map(({ t, i }) => {
       const u = U[t.n], a = build([{ ...t }, ...Array(7).fill(null)], U)[0], why = [], bad = foe.filter(d => d && hit(d, a, false) >= 1.9)
-      const p = t.q * u.power; if (bad.length) why.push(`被${list(bad.map(d => d.u.n))}剋制`)
+      const p = t.q * u.power; if (ones.has(i)) why.push('已經放 1 隻給加成，其餘留著')
+      if (bad.length) why.push(`被${list(bad.map(d => d.u.n))}剋制`)
       if (need && p < need / 8 * .5) why.push(`整批只有 ${p.toLocaleString()} 戰力，占一格不划算`)
       if (!why.length) why.push('換上去的模擬結果比較差')
       return { ...t, power: p, why: why.join('；') }
@@ -232,7 +237,7 @@
     return {
       win: avg.win, close: avg.win && !hard.win, remain: avg.remain, range: [hard.win ? hard.remain : 0, easy.win ? easy.remain : 0],
       cells, power, need, short, block: best.block, score: res.score, left, maxPower: best.maxP,
-      why: cells.map((c, i) => c ? reasons(cells, i, my, foe, res.M, U) : []), benched, targets, recruit,
+      why: cells.map((c, i) => c ? [...(c.one ? ['只放 1 隻，加成一樣完整'] : []), ...reasons(cells, i, my, foe, res.M, U)] : []), benched, targets, recruit,
       fill: short ? units.filter(u => price(u) < Infinity && !u.dies).map(u => { const add = empty.length || cells.some(c => c && c.n === u.n && c.rank === 'regular') ? 0 : Math.min(...cells.filter(Boolean).map(c => c.q * U[c.n].power)), q = Math.ceil((short + add) / u.power); return { n: u.n, q, gold: price(u) } }).sort((a, b) => a.q * a.gold - b.q * b.gold).slice(0, 3) : [],
       otherBlock: runs[1] ? { block: runs[1].block, diff: runs[0].v - runs[1].v } : null,
     }
