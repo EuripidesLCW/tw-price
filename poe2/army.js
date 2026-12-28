@@ -222,12 +222,19 @@
       const cs = [...p.I, ...p.II].filter(Boolean), total = () => cs.reduce((a, c) => a + c.q * (P[c.n] ?? 0), 0)
       p.sum = total()
       if (![...p.I, ...p.II].some(Boolean) && !(p.power.v >= 100 && p.power.score > .8)) p.power = { v: 0, score: 1, all: [0] } // 整隊空的
-      p.match = p.power.all.includes(p.sum); if (p.match) { p.power.v = p.sum; for (const c of cs) if (c.known) c.sure = true } // 總和吻合：數字等於驗算過，只看兵種和階級確不確定
-      else if (p.power.all.length) { // 總和不符：換成較長的讀數試試，剛好一組吻合才採用，只標紅換過的；都不吻合就整隊標紅。總戰力沒讀到就維持各格自己的判斷
-        const fits = []; (function go(i, sum, pick) { if (fits.length > 1) return; if (i === cs.length) { if (p.power.all.includes(sum) && sum) fits.push(pick); return } for (const q of new Set([cs[i].q, ...cs[i].alts])) go(i + 1, sum + q * (P[cs[i].n] ?? 0), [...pick, q]) })(0, 0, [])
-        if (fits.length === 1) { cs.forEach((c, i) => { c.sure = c.known && c.q === fits[0][i]; if (c.q !== fits[0][i]) c.why = `數量：原本讀到 ${c.q}，依總戰力改的`; c.q = fits[0][i] }); p.sum = p.power.v = total(); p.match = true }
+      // 驗算：總戰力吻合，或需求剛好是總戰力的 2/3（敵方；6 張截圖都是，無條件捨去）
+      // near＝只漏讀頭尾一位（1 很細，37,071 會讀成 3707、7071）：單獨不算驗算過，只是不拿它來懷疑每一格
+      const near = (all, t) => t >= 1e4 && all.some(v => { const a = String(v), b = String(t); return a.length === b.length - 1 && (b.startsWith(a) || b.endsWith(a)) }), want = t => Math.floor(t * 2 / 3)
+      const all = p.power.all, need = p.need?.all ?? [], exact = t => all.includes(t), good = t => exact(t) || t >= 1e4 && need.includes(want(t)) || near(all, t) && near(need, want(t))
+      p.match = good(p.sum); if (p.match) { for (const c of cs) if (c.known) c.sure = true } // 總和吻合：數字等於驗算過，只看兵種和階級確不確定
+      else if (all.length) { // 總和不符：換成較長的讀數試試，剛好一組吻合才採用，只標紅換過的；都不吻合就整隊標紅。總戰力沒讀到就維持各格自己的判斷
+        const find = ok => { const fits = []; (function go(i, sum, pick) { if (fits.length > 1) return; if (i === cs.length) { if (sum && ok(sum)) fits.push(pick); return } for (const q of new Set([cs[i].q, ...cs[i].alts])) go(i + 1, sum + q * (P[cs[i].n] ?? 0), [...pick, q]) })(0, 0, []); return fits }
+        let fits = find(exact); if (!fits.length) fits = find(good)
+        if (fits.length === 1) { cs.forEach((c, i) => { c.sure = c.known && c.q === fits[0][i]; if (c.q !== fits[0][i]) c.why = `數量：原本讀到 ${c.q}，依總戰力改的`; c.q = fits[0][i] }); p.sum = total(); p.match = true }
+        else if (near(all, p.sum)) p.power.v = p.sum
         else for (const c of cs) { c.sure = false; c.why ||= '加總和畫面上的總戰力不合，這隊有某一格讀錯' }
       }
+      if (p.match) { p.power.v = p.sum; const w = want(p.sum); if (need.includes(w) || near(need, w)) p.need = { ...p.need, v: w, score: 1 } } // 需求也可能漏讀一位
       return p
     })
     if (side === 'mine') { // 預備部隊：在第一個面板右邊，同樣的格子，往下排
