@@ -155,6 +155,8 @@
   }
   // 介面大小跟著遊戲畫面高度走。視窗模式擷取到的圖多了標題列、邊框，所以要扣掉常見的高度；差一點點沒關係，fit() 會校正
   const FULL = im => [0, 31, 39, 23].map(d => (im.height - d) / 1080).concat(im.width / 1920).filter(s => s >= .5) // 低於 .5＝裁切圖，不是整個畫面
+  // 需求讀到的數字不到總戰力 2/3 的一半＝讀錯（實例：37,419 的需求讀成 1）：總戰力驗算過就用算的，否則當成沒讀到，請使用者填
+  const checkNeed = (need, w, match) => need.v >= w / 2 ? need : match ? { ...need, v: w, score: 1 } : { ...need, score: 0 }
   const COMMON = [1, 4 / 3, 2, 5 / 6, 2 / 3]
   // side＝null：自動分辨敵方／我方。同一倍率兩邊都找，先吻合的算；都不夠吻合才各讀一次，取兵種比較像的
   function which(im) {
@@ -235,6 +237,7 @@
         else for (const c of cs) { c.sure = false; c.why ||= '加總和畫面上的總戰力不合，這隊有某一格讀錯' }
       }
       if (p.match) { p.power.v = p.sum; const w = want(p.sum); if (need.includes(w) || near(need, w)) p.need = { ...p.need, v: w, score: 1 } } // 需求也可能漏讀一位
+      if (p.need) p.need = checkNeed(p.need, want(p.power.v), p.match)
       return p
     })
     if (side === 'mine') { // 預備部隊：在第一個面板右邊，同樣的格子，往下排
@@ -245,6 +248,6 @@
     }
     return { side, panels }
   }
-  const api = { read, GEO, cell }
+  const api = { read, GEO, cell, checkNeed }
   if (typeof module !== 'undefined') module.exports = api; else root.PoeArmy = api
 })(typeof self !== 'undefined' ? self : this)
