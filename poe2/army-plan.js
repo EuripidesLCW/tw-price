@@ -26,8 +26,9 @@
   const RANGE = { adjacent: near, aligned: lined, front: isFront }
 
   // 一方 8 格 → 每格的數值，buffs 記錄加成來自哪幾格：來源還活著才有效（clash() 每一步檢查）。對方的虹吸、破盾、目眩也在 clash()
-  function build(cells, U) {
-    const vamps = cells.filter(c => c && U[c.n].vamp).length
+  // isFoe＝敵方：吸血加成只對玩家的軍隊有效（官方 1.0.0b Hotfix 2）
+  function build(cells, U, isFoe) {
+    const vamps = isFoe ? 1 : cells.filter(c => c && U[c.n].vamp).length
     const s = cells.map((c, i) => {
       if (!c || !c.q) return null
       const u = U[c.n], k = RANK[c.rank || 'regular'] * (20 * u.power / Math.sqrt(u.life * u.dmg)) ** ASSUME.byPower, alone = u.alone && !cells.some((o, j) => o && near(i, j)) ? u.alone : 1, v = u.vamp ? 1 + u.vamp * (vamps - 1) : 1
@@ -117,13 +118,14 @@
   const key = c => c.n + '|' + (c.rank || 'regular')
   // 合併同兵種同階級；排進 k 格就平分
   function group(pool) { const m = new Map(); for (const c of pool) if (c.q > 0) { const k = key(c), o = m.get(k); if (o) o.q += c.q; else m.set(k, { n: c.n, rank: c.rank || 'regular', q: c.q }) } return [...m.values()] }
-  // 有加成的兵另外列一種「只放 1 隻」（one＝本隊的編號），最多四格：加成跟數量無關。巴哈「T15 戰場圖 0 戰損」影片：每個前排後面放 1 隻嚮導就夠
-  const withOnes = (types, U) => [...types, ...types.flatMap((t, i) => U[t.n].aura && !U[t.n].dies && t.q > 8 ? [{ ...t, q: 1, one: i }] : [])]
+  // 有加成的兵另外列一種「只放幾隻」（one＝本隊的編號），最多四格：加成跟數量無關。巴哈「T15 戰場圖 0 戰損」影片每個前排後面放 1 隻嚮導就夠；
+  // 這裡放 10 隻（本隊不到 80 隻就放 1/8）：模擬 1 隻一開場就被波及打死，第 2 場會從贏變輸、第 3 場損失 11% → 62%，多放 9 隻只多花不到 1% 戰力
+  const withOnes = (types, U) => [...types, ...types.flatMap((t, i) => U[t.n].aura && !U[t.n].dies && t.q > 8 ? [{ ...t, q: Math.min(10, t.q >> 3), one: i }] : [])]
   function toCells(slots, types) {
     const k = {}; for (const t of slots) if (t >= 0) k[t] = (k[t] || 0) + 1
     const seen = {}
-    return slots.map(t => { if (t < 0) return null; const T = types[t]; if (T.one >= 0) return { n: T.n, rank: T.rank, q: 1, t: T.one, one: true }
-      const q = T.q - slots.filter(x => types[x]?.one === t).length, i = seen[t] = (seen[t] || 0) + 1, base = Math.floor(q / k[t]); return { n: T.n, rank: T.rank, q: base + (i <= q - base * k[t] ? 1 : 0), t } })
+    return slots.map(t => { if (t < 0) return null; const T = types[t]; if (T.one >= 0) return { n: T.n, rank: T.rank, q: T.q, t: T.one, one: true }
+      const q = T.q - slots.reduce((s, x) => s + (types[x]?.one === t ? types[x].q : 0), 0), i = seen[t] = (seen[t] || 0) + 1, base = Math.floor(q / k[t]); return { n: T.n, rank: T.rank, q: base + (i <= q - base * k[t] ? 1 : 0), t } })
   }
   const powerOf = (cells, U) => cells.reduce((s, c) => s + (c ? c.q * U[c.n].power : 0), 0)
 
@@ -191,7 +193,7 @@
   }
 
   function plan(input, units, opt = {}) {
-    const U = Object.fromEntries(units.map(u => [u.n, u])), foe = build(input.enemy, U), types = group(input.pool)
+    const U = Object.fromEntries(units.map(u => [u.n, u])), foe = build(input.enemy, U, true), types = group(input.pool)
     if (!foe.some(Boolean)) throw new Error('還沒有敵方部隊'); if (!types.length) throw new Error('還沒有可用的兵')
     const blocks = input.siege === 'auto' ? [5, 6] : input.siege ? [4 + input.siege] : [-1]
     const runs = blocks.map(b => search(types, foe, input.need, b, U, opt)).sort((a, b) => b.v - a.v), best = runs[0]
@@ -200,7 +202,7 @@
     // 沒上場的：硬換上去會差多少，並說明原因
     const benched = types.map((t, i) => ({ t, i })).filter(x => !used.has(x.i)).map(({ t, i }) => {
       const u = U[t.n], a = build([{ ...t }, ...Array(7).fill(null)], U)[0], why = [], bad = foe.filter(d => d && hit(d, a, false) >= 1.9)
-      const p = t.q * u.power; if (ones.has(i)) why.push('已經放 1 隻給加成，其餘留著')
+      const p = t.q * u.power; if (ones.has(i)) why.push('已經放幾隻給加成，其餘留著')
       if (bad.length) why.push(`被${list(bad.map(d => d.u.n))}剋制`)
       if (need && p < need / 8 * .5) why.push(`整批只有 ${p.toLocaleString()} 戰力，占一格不划算`)
       if (!why.length) why.push('換上去的模擬結果比較差')
@@ -209,7 +211,7 @@
     // 敵方弱點：先打掉哪一疊能讓我方少死最多（除以打掉它要花的力氣）
     // 以兵種為單位：同種的幾疊一起算
     const targets = [...new Set(foe.filter(Boolean).map(d => d.u))].map(u => {
-      const ds = foe.filter(d => d && d.u === u), gain = clash(my, build(input.enemy.map((c, i) => ds.some(d => d.i === i) ? null : c), U)).keep - res.keep, why = []
+      const ds = foe.filter(d => d && d.u === u), gain = clash(my, build(input.enemy.map((c, i) => ds.some(d => d.i === i) ? null : c), U, true)).keep - res.keep, why = []
       const eff = ds.reduce((s, d) => s + d.life / Math.max(...my.filter(Boolean).map(a => hit(a, d, false)), .1), 0)
       const g = (u.aura || []).map(x => FXN[x[1]]); if (g.length) why.push(`提供${g.join('、')}`)
       if (u.heal) why.push('會治療友軍')
@@ -237,7 +239,7 @@
     return {
       win: avg.win, close: avg.win && !hard.win, remain: avg.remain, range: [hard.win ? hard.remain : 0, easy.win ? easy.remain : 0],
       cells, power, need, short, block: best.block, score: res.score, left, maxPower: best.maxP,
-      why: cells.map((c, i) => c ? [...(c.one ? ['只放 1 隻，加成一樣完整'] : []), ...reasons(cells, i, my, foe, res.M, U)] : []), benched, targets, recruit,
+      why: cells.map((c, i) => c ? [...(c.one ? [`只放 ${c.q} 隻，加成一樣完整`] : []), ...reasons(cells, i, my, foe, res.M, U)] : []), benched, targets, recruit,
       fill: short ? units.filter(u => price(u) < Infinity && !u.dies).map(u => { const add = empty.length || cells.some(c => c && c.n === u.n && c.rank === 'regular') ? 0 : Math.min(...cells.filter(Boolean).map(c => c.q * U[c.n].power)), q = Math.ceil((short + add) / u.power); return { n: u.n, q, gold: price(u) } }).sort((a, b) => a.q * a.gold - b.q * b.gold).slice(0, 3) : [],
       otherBlock: runs[1] ? { block: runs[1].block, diff: runs[0].v - runs[1].v } : null,
     }
