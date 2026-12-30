@@ -2,7 +2,7 @@
 //   PoeArmy.read(ImageData 或 {width,height,data}, 'enemy'|'mine', units, faces) → { panels:[…] } 或丟出原因
 // 做法：用右側 I／II 標記找面板 → 整格和編年史的部隊原圖比對 → 固定字型讀數字 → 左上角階級 → 總戰力驗算（只當輔助）
 (function (root) {
-  const TM = {"digits": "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", "enemy": "MCklJiQnLCciIxQIMCAcGx4dISEfIg8OKxQKCgkKDA4SGBEPMiMKCggIBwgOGxIKKC0NCwsKCQgMGxIHKDEqDAsLCQgLHRQJKyYlGwwLCQgMGhMLJyIeDw0QCQgOHRYNJycZFB8wFhARIRkPJzcxJjNBJCQdIx0QJykxLihDIBATJR0OIRIXGxwzMBsUKB8NJhYYGBcjJB8eKR0NJxgeIyUjGhsgKSIMKR9PRV9VIxgcIiIPKB1/QnZmJxgZIiERKh57OmRPIRgWHyQSJx53NVpGHRcVHx4QKB50M1dCGBYZIRkPJSFnS1dWGxUdJBkOJBQWFxYXFBYmIx8NIxcSEhIWHC8wJSQMHxQTERAdLTMkLyMOIRYSGBYfKhYTLykPKB0aGxYrGRERLykQGiUXFBkrGx4YKycTHyERDA8XCggSLyUWIhwUDQsLCQcQLSURKikaEgsKCQgNJiQNIywkDQoJCQgOJSIOJSQRDQoJCAgOJR0QJx8PDwwMCQgPKSAOIhQNDw0KCQgQKSENIA0LCwsJCAcPJB4NGQ0MDAsKCQgOJBwRIA0LCwsLCggPJyAVJw4LDQoKCQgQJR0SLhkODQoICQcPIhoMMyQPEAwLCwgPIRcNKCsSEw4MCgkPIRcQJi8pEQ0LCgkPIRsSKCEiHgwLCwgOHxsQJSIfDw8QDQkMGRsSJikdEyExFw8QHBoQKTMuIy9AJiMcIRoOLSotJyNBIBERHhkOIhUXGRkvMR8SHBgOIxkYGRciIiIfHxYNJBweJCUdGBshIhgMJB8pXlkqHBcbHxgNIiEpgGIsIBcXHxgQIyEmdEoiHRcWGxoTIx0hakIeGhYVHRkVIxwdZz0aGBQXIRgWIxseXlEYFBIdJRUVHxcVFhUSERMlIhIWHBYTExESFigpHBERHRISEREdKi0ZFxEUHhISGBkhKBMLGREQIx0cGxUsGQ0LGRIVHSQYFBkpHBoUGBEWICESCg8VCQgLGRERHhsUDAkICAYJFREXISEYEwoIBwUHFxEYHyYfCgkICAYHFxAcHiAKBwgHCAUHFhAWIBsIBgYGBwUHGBEUGRAJCQkICQkLFxEZIx4aGx4gHh4fGgwYJSMgHh0fISEhHA0PGBogFxAPEBUTFRAS", "mine": "Qy8wListMDA4NCwyNBcQDw4ODxAVExUYNxwPBwgHBwYGCAoTNScbCAkLCAgHBwgSKyofCQoMCwoKBwcRHjEpGAoMCwoJBwcSKywwMBIKCwsICAcSLSYiHh8ODAoICAgRKx0kGQ8NEg4JCAkUJyQiFRISMh4OCwoYJC41LCUjSTsiJx0cJCw2LykxPzUVERAdLxonLy4iK0MfDgwbLRQWFh0dHi0sHA4ZMBkdHR8cGyUgHR0aNB0iJiopIx4YGR0cNB8kLT1ENCUZFhkcNyEmN4GhTCweFRUdMiEoMW6OQCshFxIfNiEoLF5zLyUgGBEaMCEmJVlrJCAeGBIZLx8kI1hoIBwcGBIcMyAiHlhkGxsaFRAgLBwgIltwLBgYEhUiLhcYFxUWFxUUDx4oKxkUFhUVFRURIisoKBYVFBIREB8sOjgfKBITEREdCx8tLBwgKBYVEhgdDiImEQodLh4cGhkVGisQDgkdGRwdFhQWKjQeJBcfGSAhEBAOIxQODg4dHyIZEQsLFQwJBwggJBsYEw0MCwoJBwgeKCojFRQNCgsJBwgXIi0uKQ0LCgkKCAcYICchEwwKCQgJCAgYLCAfDQ0LCQkHCAcYKR0ZDRAPDQ0ICAkcKhgQDRAPDAoJCAgcKhAMCwwLCgkJBwgaJgwMCwsLCwgHBwcZJQwNCg0KCwoJCAgaKgwMCgoJCgwJCAgcMg4MCwwKCQsKCAkdNRwODA4JCAkJCAgbNh8XDg4MCwoKBwkbNCceDxEPCwsLCAgaKCogDxIPDAwKCQgcHTAsJBAOCgsKCggbKiQmKRwNCQsKCQgbKx4eGhoOCwwLCQgWJh4lGw4PGBEMCwgSJCUmGRMaOCYVEgwWIi0tJyAiSDgkKR4bMCU1LCQpNjoXEhAZLhcdIiEaIj4qFRAYKBMUExgYGystKRUZKBYZGhwbGyMkIyceKhkeHiMmKSgeISIkKhwlLjE9TT0lHCEiJR0zlV1ouFovIBwfJxwkkU1Jp0AuIRcfKRwklEo7mC0nIRYdKhwhl0Y0lSYjHhYcKhshmkAvkiMfGhQfKRogmkMskiEbFxUlJxkoW1c7aDUXExonIBgYFhsXFxUTEiUqHhUUExYTFRYSJywkJBQTEhERERwpLiwVIhAQDhIkDR8tJg8RJRgRFRkZEiYeCwYRJxkhHBgYHDEUDgkQGx0hFxUTKiseIhcUHCAgDQwOIBEKCAcQHyIcEwoKDwkIBwYQHhkWEg8KCQcHBgYPIiAfFxQKCQgIBgYOGygmIwwLCQgIBgUOHx0ZCAgJCAgHBQULIR0aBwcHBgYHBQYMIRYRBgYFBQUGBQYLHRILCQkJCQkKCgsNKyMjICEhJSQjIiQkKiUjHyAgIyMjJSMi", "siege": "CQkJCQoJCQkJCQoJCQoJCQkJCgkJCQkJCQoLCgoJCQkJCgsJCQkJCQoLDAoICQkJCQsLCgkJCQkJCQkJCQkICQoJCQkJCQgJCgoKCQkJCQkJCgoJCQkJCgsJCQkICQkKDAkHCQkJCQoKCQkJCQgJCQkJCAkUCQkJCQkJChQKCQwMChIWFQ8JCgsKDxESExYXGRcKCAkQFRIREAoQEhMTDwkICQ8SExISECB0FwgJCQkJGHUYCQsKEVN5dEkQCgoRSF1fYHZ6hnIVCA9FXV1dThpPXF1cQw8ID0JcX19bTGeHJhcWFhMLHJAdExwdJWWDb4gkCgkblY2HeHdtX0UPCBV2kXqHhimGeXiQdBUJEV+HnZ2Hco6Ue3l8d1QYKJQyW5iTkqGpm5pnEQgbkzgnJCQiIBsSBxV5gDdoiSuDMjB/eBUICBIkfn4uV6GHeX2fiFxOhquKfZA0LmmNLCUXCQkbnH12d3d6eXZhERV1kHmHjTSHfnyQdBQICAcWeXovg6FoIS+RThkaX6Job5ZkYG6JJVsVCQscnH53d3yejXlhEhZQaGhvlXBqlpBuUBYJCAcWeYFjkX17IFSNIAkKI5IuYJt+lnSLNYMaCgsckikWFieMZR8RDTt0fYKLoIN+jKCKdTwNCQcVeHsxSi2KNoByFQkJG5EnXYk3iWKdeXgXERYokykXFiaMZR8UERlZbY2LZFxmiZt4XhgJCQ8jfYlrZyN/jJUmCgkJG5I1Y34qgDOZmkwVQnJ+o353d3yejHp0UyJUjow3JRclM3OYbBwKD018mZR+Vhxio4MYCAoTK56Pk3s2hTOSiCgbQnJ5hYuAeX+PhXl0W1yMpY+EjyyPhYyolU8REVhuVCEZHyqKk40qFBJPiYVpjHKCi2Wag2FlHB4vcJFUI0uMfjMfExQphjI0kzCUNDKOZRoKCRIUEAsjc490LmqOax4TGxkvhyYjY45zl39yHUyDiFUYChAleY1cEQkbjWRlmTCbZ2WXXxIJCQkICRZ0fk0aCxxfiVUQCBJjbxYXeVYndIpLHnxzJBEKCgoKH2R4Fgkah3h5jiuOe3mPVxIJCQkJCQoXFg4JCQoSGRMKCQkVFQoLFxELFRkQCxgVCgkKCwwKChMWCQkLGhcWGQ0ZFxgaEgoJCQkJCgkICAcICQkICQkJCAgJCQsLCgkIBwgICQoJCQkJCgoKCgoICAkKDAkICQkJCAoLCQkICQkJCwoJCQkJCQkJCQoKCQkJCgwLCgkIBwgJCQoJCQkJCgkJCQoJCAkMDAoJCQkJCQoLCgkI"}
+  const TM = {"digits": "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", "enemy": "MCklJiQnLCciIxQIMCAcGx4dISEfIg8OKxQKCgkKDA4SGBEPMiMKCggIBwgOGxIKKC0NCwsKCQgMGxIHKDEqDAsLCQgLHRQJKyYlGwwLCQgMGhMLJyIeDw0QCQgOHRYNJycZFB8wFhARIRkPJzcxJjNBJCQdIx0QJykxLihDIBATJR0OIRIXGxwzMBsUKB8NJhYYGBcjJB8eKR0NJxgeIyUjGhsgKSIMKR9PRV9VIxgcIiIPKB1/QnZmJxgZIiERKh57OmRPIRgWHyQSJx53NVpGHRcVHx4QKB50M1dCGBYZIRkPJSFnS1dWGxUdJBkOJBQWFxYXFBYmIx8NIxcSEhIWHC8wJSQMHxQTERAdLTMkLyMOIRYSGBYfKhYTLykPKB0aGxYrGRERLykQGiUXFBkrGx4YKycTHyERDA8XCggSLyUWIhwUDQsLCQcQLSURKikaEgsKCQgNJiQNIywkDQoJCQgOJSIOJSQRDQoJCAgOJR0QJx8PDwwMCQgPKSAOIhQNDw0KCQgQKSENIA0LCwsJCAcPJB4NGQ0MDAsKCQgOJBwRIA0LCwsLCggPJyAVJw4LDQoKCQgQJR0SLhkODQoICQcPIhoMMyQPEAwLCwgPIRcNKCsSEw4MCgkPIRcQJi8pEQ0LCgkPIRsSKCEiHgwLCwgOHxsQJSIfDw8QDQkMGRsSJikdEyExFw8QHBoQKTMuIy9AJiMcIRoOLSotJyNBIBERHhkOIhUXGRkvMR8SHBgOIxkYGRciIiIfHxYNJBweJCUdGBshIhgMJB8pXlkqHBcbHxgNIiEpgGIsIBcXHxgQIyEmdEoiHRcWGxoTIx0hakIeGhYVHRkVIxwdZz0aGBQXIRgWIxseXlEYFBIdJRUVHxcVFhUSERMlIhIWHBYTExESFigpHBERHRISEREdKi0ZFxEUHhISGBkhKBMLGREQIx0cGxUsGQ0LGRIVHSQYFBkpHBoUGBEWICESCg8VCQgLGRERHhsUDAkICAYJFREXISEYEwoIBwUHFxEYHyYfCgkICAYHFxAcHiAKBwgHCAUHFhAWIBsIBgYGBwUHGBEUGRAJCQkICQkLFxEZIx4aGx4gHh4fGgwYJSMgHh0fISEhHA0PGBogFxAPEBUTFRAS", "mine": "Qy8wListMDA4NCwyNBcQDw4ODxAVExUYNxwPBwgHBwYGCAoTNScbCAkLCAgHBwgSKyofCQoMCwoKBwcRHjEpGAoMCwoJBwcSKywwMBIKCwsICAcSLSYiHh8ODAoICAgRKx0kGQ8NEg4JCAkUJyQiFRISMh4OCwoYJC41LCUjSTsiJx0cJCw2LykxPzUVERAdLxonLy4iK0MfDgwbLRQWFh0dHi0sHA4ZMBkdHR8cGyUgHR0aNB0iJiopIx4YGR0cNB8kLT1ENCUZFhkcNyEmN4GhTCweFRUdMiEoMW6OQCshFxIfNiEoLF5zLyUgGBEaMCEmJVlrJCAeGBIZLx8kI1hoIBwcGBIcMyAiHlhkGxsaFRAgLBwgIltwLBgYEhUiLhcYFxUWFxUUDx4oKxkUFhUVFRURIisoKBYVFBIREB8sOjgfKBITEREdCx8tLBwgKBYVEhgdDiImEQodLh4cGhkVGisQDgkdGRwdFhQWKjQeJBcfGSAhEBAOIxQODg4dHyIZEQsLFQwJBwggJBsYEw0MCwoJBwgeKCojFRQNCgsJBwgXIi0uKQ0LCgkKCAcYICchEwwKCQgJCAgYLCAfDQ0LCQkHCAcYKR0ZDRAPDQ0ICAkcKhgQDRAPDAoJCAgcKhAMCwwLCgkJBwgaJgwMCwsLCwgHBwcZJQwNCg0KCwoJCAgaKgwMCgoJCgwJCAgcMg4MCwwKCQsKCAkdNRwODA4JCAkJCAgbNh8XDg4MCwoKBwkbNCceDxEPCwsLCAgaKCogDxIPDAwKCQgcHTAsJBAOCgsKCggbKiQmKRwNCQsKCQgbKx4eGhoOCwwLCQgWJh4lGw4PGBEMCwgSJCUmGRMaOCYVEgwWIi0tJyAiSDgkKR4bMCU1LCQpNjoXEhAZLhcdIiEaIj4qFRAYKBMUExgYGystKRUZKBYZGhwbGyMkIyceKhkeHiMmKSgeISIkKhwlLjE9TT0lHCEiJR0zlV1ouFovIBwfJxwkkU1Jp0AuIRcfKRwklEo7mC0nIRYdKhwhl0Y0lSYjHhYcKhshmkAvkiMfGhQfKRogmkMskiEbFxUlJxkoW1c7aDUXExonIBgYFhsXFxUTEiUqHhUUExYTFRYSJywkJBQTEhERERwpLiwVIhAQDhIkDR8tJg8RJRgRFRkZEiYeCwYRJxkhHBgYHDEUDgkQGx0hFxUTKiseIhcUHCAgDQwOIBEKCAcQHyIcEwoKDwkIBwYQHhkWEg8KCQcHBgYPIiAfFxQKCQgIBgYOGygmIwwLCQgIBgUOHx0ZCAgJCAgHBQULIR0aBwcHBgYHBQYMIRYRBgYFBQUGBQYLHRILCQkJCQkKCgsNKyMjICEhJSQjIiQkKiUjHyAgIyMjJSMi", "siege": "CQkJCQoJCQkJCQoJCQoJCQkJCgkJCQkJCQoLCgoJCQkJCgsJCQkJCQoLDAoICQkJCQsLCgkJCQkJCQkJCQkICQoJCQkJCQgJCgoKCQkJCQkJCgoJCQkJCgsJCQkICQkKDAkHCQkJCQoKCQkJCQgJCQkJCAkUCQkJCQkJChQKCQwMChIWFQ8JCgsKDxESExYXGRcKCAkQFRIREAoQEhMTDwkICQ8SExISECB0FwgJCQkJGHUYCQsKEVN5dEkQCgoRSF1fYHZ6hnIVCA9FXV1dThpPXF1cQw8ID0JcX19bTGeHJhcWFhMLHJAdExwdJWWDb4gkCgkblY2HeHdtX0UPCBV2kXqHhimGeXiQdBUJEV+HnZ2Hco6Ue3l8d1QYKJQyW5iTkqGpm5pnEQgbkzgnJCQiIBsSBxV5gDdoiSuDMjB/eBUICBIkfn4uV6GHeX2fiFxOhquKfZA0LmmNLCUXCQkbnH12d3d6eXZhERV1kHmHjTSHfnyQdBQICAcWeXovg6FoIS+RThkaX6Job5ZkYG6JJVsVCQscnH53d3yejXlhEhZQaGhvlXBqlpBuUBYJCAcWeYFjkX17IFSNIAkKI5IuYJt+lnSLNYMaCgsckikWFieMZR8RDTt0fYKLoIN+jKCKdTwNCQcVeHsxSi2KNoByFQkJG5EnXYk3iWKdeXgXERYokykXFiaMZR8UERlZbY2LZFxmiZt4XhgJCQ8jfYlrZyN/jJUmCgkJG5I1Y34qgDOZmkwVQnJ+o353d3yejHp0UyJUjow3JRclM3OYbBwKD018mZR+Vhxio4MYCAoTK56Pk3s2hTOSiCgbQnJ5hYuAeX+PhXl0W1yMpY+EjyyPhYyolU8REVhuVCEZHyqKk40qFBJPiYVpjHKCi2Wag2FlHB4vcJFUI0uMfjMfExQphjI0kzCUNDKOZRoKCRIUEAsjc490LmqOax4TGxkvhyYjY45zl39yHUyDiFUYChAleY1cEQkbjWRlmTCbZ2WXXxIJCQkICRZ0fk0aCxxfiVUQCBJjbxYXeVYndIpLHnxzJBEKCgoKH2R4Fgkah3h5jiuOe3mPVxIJCQkJCQoXFg4JCQoSGRMKCQkVFQoLFxELFRkQCxgVCgkKCwwKChMWCQkLGhcWGQ0ZFxgaEgoJCQkJCgkICAcICQkICQkJCAgJCQsLCgkIBwgICQoJCQkJCgoKCgoICAkKDAkICQkJCAoLCQkICQkJCwoJCQkJCQkJCQoKCQkJCgwLCgkIBwgJCQoJCQkJCgkJCQoJCAkMDAoJCQkJCQoLCgkI"}
   const bytes = s => Uint8Array.from(atob(s), c => c.charCodeAt(0))
   // ---- 取樣：來源矩形縮放成 w×h 的 RGB ----
   function crop(im, x0, y0, sw, sh, w, h) {
@@ -21,9 +21,9 @@
   const gray = c => { const g = new Float32Array(c.w * c.h); for (let i = 0; i < g.length; i++) g[i] = (c.d[i * 3] + c.d[i * 3 + 1] + c.d[i * 3 + 2]) / 3; return g }
 
   // ---- 找面板：右側 I／II 標記。敵方 II 在上、我方 I 在上，兩種樣本不同，所以前後排跟著標記走 ----
-  // 尺寸以 1080p 為準；倍率由 read() 找
+  // 尺寸以 1080p 為準；倍率由 read() 找。font＝數字相對格子的大小（敵方的格子小，字沒有等比縮小）
   const GEO = {
-    enemy: { tw: 12, th: 71, dx: -322.5, dy: 3, px: 81.3, py: 70, w: 78, h: 66, top: 'II' },
+    enemy: { tw: 12, th: 71, dx: -322.5, dy: 3, px: 81.3, py: 70, w: 78, h: 66, top: 'II', font: 1.05 },
     mine: { tw: 12, th: 86, dx: -400, dy: 1.5, px: 101, py: 88, w: 95, h: 81, top: 'I' },
   }
   function norm(t) { const n = t.length, z = new Float32Array(n); let m = 0, s = 0; for (let i = 0; i < n; i++) m += t[i]; m /= n; for (let i = 0; i < n; i++) { const v = t[i] - m; z[i] = v; s += v * v } s = Math.sqrt(s) || 1; for (let i = 0; i < n; i++) z[i] /= s; return z }
@@ -31,8 +31,12 @@
     const G = GEO[side], W = Math.floor(im.width / s / 2), H = Math.floor(im.height / s / 2), g = gray(crop(im, 0, 0, W * 2 * s, H * 2 * s, W, H)), raw = bytes(TM[side]), hits = []
     const idx = []; for (let k = 0; k < raw.length; k += 3) idx.push(k)
     const zs = norm(idx.map(k => raw[k])), off = idx.map(k => (k / G.tw | 0) * W + k % G.tw), n = idx.length
+    const few = idx.map((_, i) => i).filter(i => i % 7 === 0), fz = norm(few.map(i => raw[idx[i]])), fo = few.map(i => off[i]), fn = few.length // 先用少數幾點粗篩，明顯不像的跳過
     for (let y = 0; y + G.th <= H; y++) for (let x = 0; x + G.tw <= W; x++) {
       const b = y * W + x; let a = 0, aa = 0, d = 0
+      for (let i = 0; i < fn; i++) { const v = g[b + fo[i]]; a += v; aa += v * v; d += v * fz[i] }
+      if (d < .4 * Math.sqrt(Math.max(fn * 9, aa - a * a / fn))) continue
+      a = aa = d = 0
       for (let i = 0; i < n; i++) { const v = g[b + off[i]]; a += v; aa += v * v; d += v * zs[i] }
       const sc = d / Math.sqrt(Math.max(n * 9, aa - a * a / n)); if (sc > min) hits.push([sc, x, y])
     }
@@ -40,6 +44,17 @@
     for (const h of hits) if (!keep.some(k => Math.abs(k[1] - h[1]) < 20 && Math.abs(k[2] - h[2]) < 40)) keep.push(h)
     const full = norm(raw) // 全解析度細修
     return keep.slice(0, 6).map(([, x, y]) => { let b = [-1]; for (let dy = -2; dy <= 2; dy += .5) for (let dx = -2; dx <= 2; dx += .5) { const v = norm(gray(crop(im, (x * 2 + dx) * s, (y * 2 + dy) * s, G.tw * 2 * s, G.th * 2 * s, G.tw, G.th))); let d = 0; for (let i = 0; i < v.length; i++) d += v[i] * full[i]; if (d > b[0]) b = [d, x * 2 + dx, y * 2 + dy] } return { score: b[0], x: b[1], y: b[2], s } }).sort((p, q) => q.score - p.score)
+  }
+
+  // 縮到約 1/4 粗略看這個倍率有多像，只用來決定先試哪個倍率。base＝先縮好的灰階圖（每個倍率共用），f＝縮了幾倍
+  function rough(base, f, side, s) {
+    const G = GEO[side], q = 4 * s / f, W = Math.floor(base.w / q) - 1, H = Math.floor(base.h / q) - 1, g = new Float32Array(W * H), raw = bytes(TM[side]), tw = G.tw >> 1, th = G.th >> 1, t = []; let top = 0
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const X = Math.max(0, (x + .5) * q - .5), Y = Math.max(0, (y + .5) * q - .5), a = X | 0, b = Y | 0, u = X - a, v = Y - b, k = b * base.w + a, d = base.d; g[y * W + x] = (d[k] * (1 - u) + d[k + 1] * u) * (1 - v) + (d[k + base.w] * (1 - u) + d[k + base.w + 1] * u) * v }
+    for (let j = 0; j < th; j++) for (let i = 0; i < tw; i++) { const k = 2 * j * G.tw + 2 * i; t.push((raw[k] + raw[k + 1] + raw[k + G.tw] + raw[k + G.tw + 1]) / 4) }
+    const all = t.map((_, k) => k), few = all.filter(k => k % 7 === 0), set = l => [norm(l.map(k => t[k])), l.map(k => (k / tw | 0) * W + k % tw)], [z, zo] = set(all), [f1, fo] = set(few)
+    const ncc = (b, z, o) => { let a = 0, aa = 0, d = 0; const n = o.length; for (let i = 0; i < n; i++) { const v = g[b + o[i]]; a += v; aa += v * v; d += v * z[i] } return d / Math.sqrt(Math.max(n * 9, aa - a * a / n)) }
+    for (let y = 0; y + th <= H; y++) for (let x = 0; x + tw <= W; x++) { const b = y * W + x; if (ncc(b, f1, fo) > .35) top = Math.max(top, ncc(b, z, zo)) }
+    return top
   }
 
   // ---- 兵種：編年史的 MediumPortrait 就是遊戲格子的原圖，整格直接比對 ----
@@ -61,56 +76,51 @@
   }
 
   // ---- 階級：左上角金色箭頭，用編年史的圖示比對（透明處以格子平均色填）----
-  const RANK_MIN = .65
   function rank(im, r, faces) {
     const k = r.w / 95, got = { veteran: -1, elite: -1 }
-    for (const name of ['veteran', 'elite']) {
-      const f = faces['_' + name]; if (!f) continue
-      for (const n of [24, 25, 26]) {
-        const t = crop(f, 0, 0, f.width, f.height, n, n), al = []; for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) al.push(f.data[((j + .5) * f.height / n | 0) * f.width * 4 + ((i + .5) * f.width / n | 0) * 4 + 3] / 255)
-        for (let dy = -2; dy <= 3; dy++) for (let dx = -2; dx <= 3; dx++) {
-          const c = crop(im, r.x + (1 + dx) * k, r.y + (1 + dy) * k, n * k, n * k, n, n), m = [0, 0, 0], N = n * n
-          for (let i = 0; i < N * 3; i++) m[i % 3] += c.d[i] / N
-          const a = norm(c.d), b = norm(t.d.map((v, i) => v * al[i / 3 | 0] + m[i % 3] * (1 - al[i / 3 | 0]))); let d = 0; for (let i = 0; i < a.length; i++) d += a[i] * b[i]
-          if (d > got[name]) got[name] = d
-        }
+    for (const n of [24, 25, 26]) {
+      const N = n * n, marks = ['veteran', 'elite'].filter(m => faces['_' + m]).map(name => { const f = faces['_' + name], al = []; for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) al.push(f.data[((j + .5) * f.height / n | 0) * f.width * 4 + ((i + .5) * f.width / n | 0) * 4 + 3] / 255); return { name, al, t: crop(f, 0, 0, f.width, f.height, n, n).d } })
+      for (let dy = -2; dy <= 3; dy++) for (let dx = -2; dx <= 3; dx++) {
+        const c = crop(im, r.x + (1 + dx) * k, r.y + (1 + dy) * k, n * k, n * k, n, n), m = [0, 0, 0]
+        for (let i = 0; i < N * 3; i++) m[i % 3] += c.d[i] / N
+        const a = norm(c.d)
+        for (const { name, al, t } of marks) { const b = norm(t.map((v, i) => v * al[i / 3 | 0] + m[i % 3] * (1 - al[i / 3 | 0]))); let d = 0; for (let i = 0; i < a.length; i++) d += a[i] * b[i]; if (d > got[name]) got[name] = d }
       }
     }
-    // 實測（有階級的兵種）：有圖示 0.79 以上、沒有的 0.49 以下，落在中間才請使用者確認
-    // 老兵（一個勾）的菁英分數總是低 0.2 以上；菁英的上面那個勾也像老兵，兩個分數會很近，所以差不多時就是菁英
-    const e = got.elite - got.veteran, n = e > -.08 ? 'elite' : 'veteran', hi = got[n]
-    if (e > .1 && hi > .55) return ['elite', hi, true] // 明顯比較像兩個勾：深色兵種（邪教射手）只有 .67，但比一個勾高 .22；沒有勾的最高 .37、一個勾的都是負的
-    return hi > RANK_MIN ? [n, hi, hi > .7 && (e > -.02 || e < -.14)] : ['regular', hi, hi < .6]
+    // 實測 16 張截圖、108 格：沒有勾的兩個分數都在 .49 以下；一個勾 .67 以上，比兩個勾高 .16 以上；兩個勾 .67 以上，比一個勾高 .18 以上。落在中間才請使用者確認
+    const e = got.elite - got.veteran, hi = Math.max(got.elite, got.veteran)
+    return hi > .56 ? [e > 0 ? 'elite' : 'veteran', hi, hi > .6 && Math.abs(e) > .08] : ['regular', hi, hi < .53]
   }
 
-  // ---- 數字：15×20 的字型樣本；位距 18、千分位逗號多 4.5（都以放大後的格子為準）----
-  const TW = 15, TH = 20, PITCH = 18, COMMA = 4.5
+  // ---- 數字：15×20 的字型樣本；位距、千分位逗號、每個數字的樣本偏移（OFF）都是 65 格真實數字反推的，誤差平均 .06（以放大後的格子為準）----
+  const TW = 15, TH = 20, PITCH = 16.05, COMMA = 7.83, OFF = [.2, -1.4, -.3, -1.1, -.3, -.5, .2, 1.4, 1.3, .5]
   const DIG = (() => { const a = new Int8Array(bytes(TM.digits).buffer), o = []; for (let d = 0; d < 10; d++) o.push(norm(a.slice(d * 300, d * 300 + 300))); return o })()
   const lum = c => { const o = new Float32Array(c.w * c.h); for (let i = 0; i < o.length; i++) o[i] = Math.min(c.d[i * 3], c.d[i * 3 + 1], c.d[i * 3 + 2]); return o }
-  function digitAt(o, W, H, x0, y0) { const v = new Float32Array(300); for (let j = 0; j < TH; j++) for (let i = 0; i < TW; i++) { const X = x0 + i, Y = y0 + j; v[j * TW + i] = X < 0 || X >= W || Y < 0 || Y >= H ? 0 : o[Y * W + X] } const z = norm(v); let q = -1, g = 0, q2 = -1, g2 = 0; for (let d = 0; d < 10; d++) { let s = 0; const t = DIG[d]; for (let i = 0; i < 300; i++) s += z[i] * t[i]; if (s > q) { q2 = q; g2 = g; q = s; g = d } else if (s > q2) { q2 = s; g2 = d } } return [q, g, q - q2, g2] }
-  function count(im, r) { // 格子下方的數量，置中
-    const k = r.w / 95, o = lum(crop(im, r.x + r.w / 2 - 24 * k, r.y + 57.5 * k, 48 * k, 18 * k, 96, 36)); let best = { score: -1, m: -1, v: null, len: 0 }; const per = {}
-    const memo = new Map(), at = (x, y) => { const key = x * 100 + y + 9; if (!memo.has(key)) memo.set(key, digitAt(o, 96, 36, x, y)); return memo.get(key) }
+  // 某個位置像 0～9 各多少
+  function sims(o, W, H, x0, y0) { const v = new Float32Array(300); for (let j = 0; j < TH; j++) for (let i = 0; i < TW; i++) { const X = x0 + i, Y = y0 + j; v[j * TW + i] = X < 0 || X >= W || Y < 0 || Y >= H ? 0 : o[Y * W + X] } const z = norm(v); return DIG.map(t => { let s = 0; for (let i = 0; i < 300; i++) s += z[i] * t[i]; return s }) }
+  function digitAt(o, W, H, x0, y0) { const s = sims(o, W, H, x0, y0); let g = 0; for (let d = 1; d < 10; d++) if (s[d] > s[g]) g = d; return [s[g], g] }
+  function count(im, r) { // 格子下方的數量，置中。整串數字共用同一個左右偏移，各位的位置由位距決定
+    const k = r.w / 95, f = k * (r.font ?? 1), o = lum(crop(im, r.x + r.w / 2 - 24 * f, r.y + 66.5 * k - 9 * f, 48 * f, 18 * f, 96, 36)); let best = { score: -1, m: -1, v: null, len: 0 }; const per = {}
+    const memo = new Map(), at = (x, y) => { const key = x * 100 + y + 9; if (!memo.has(key)) memo.set(key, sims(o, 96, 36, x, y)); return memo.get(key) }
     let lit = 0; for (let y = 8; y < 28; y++) for (let x = 30; x < 66; x++) lit = Math.max(lit, o[y * 96 + x]); lit = Math.min(120, lit * .55) // 多亮算有字：糊掉的畫面字比較暗
     for (let n = 1; n <= 5; n++) {
-      const tot = PITCH * n + (n > 3 ? COMMA : 0)
-      for (let y = 3; y <= 12; y++) {
-        // 兩側緊鄰處還有字＝位數猜太少（464 只看中間會像 6）
-        // 數字框剛好放 4 位。3 位數的兩側已經碰到框邊和部隊圖，有亮點不代表有字，所以還要長得像數字（框邊的直線像 1，約 .59）。不能再往內找，會碰到自己的最後一位
-        const near = sg => { let q = 0; for (let dy = -1; dy <= 1; dy++) for (let d = -3; d <= 3; d++) q = Math.max(q, at(Math.round(48 + sg * (tot / 2 + 9 - d) - TW / 2), y + dy)[0]); return q > .7 }
-        const ink = x0 => { let c = 0; for (let j = 4; j < TH - 3; j++) for (let i = 0; i < 6; i++) if ((o[(y + j) * 96 + x0 + i] ?? 0) > lit) c++; return c }
-        const side = (x0, sg) => { const c = ink(x0); return n === 3 && c > 3 && !near(sg) ? 0 : c }, L = n < 4 ? side(Math.round(48 - tot / 2 - 9), -1) : 9, R = n < 4 ? side(Math.round(48 + tot / 2 + 3), 1) : 9
-        if (n < 4 && L > 3 && R > 3) continue
+      const w = PITCH * n + (n > 3 ? COMMA : 0)
+      for (let y = 4; y <= 12; y++) for (let mid = 46; mid <= 51; mid += .5) {
         let t = '', lo = 1, sum = 0, gap = 1, or = null // or＝最不確定的那一位換成次像的數字
-        for (let i = 0; i < n; i++) { const c = Math.round(48 - tot / 2 + PITCH * (i + .5) + (n > 3 && i >= n - 3 ? COMMA : 0) - TW / 2); let q = [-1, 0]; for (let dy = -1; dy <= 1; dy++) for (let dx = -3; dx <= 3; dx++) { const z = at(c + dx, y + dy); if (z[0] > q[0]) q = z } t += q[1]; lo = Math.min(lo, q[0]); if (q[2] < gap) { gap = q[2]; or = [i, q[3]] } sum += q[0] }
-        if (t[0] !== '0' && !(per[n]?.score >= lo)) per[n] = { v: +t, score: lo, len: n }
-        // 位數越多越可信：中間那一位單獨看也會很像，所以只要每一位都夠像就取較長的
-        const ok = lo > (n === 5 ? .82 : .7), m = sum / n; if (t[0] !== '0' && (ok ? n > best.len || (n === best.len && m > best.m) : !best.len && m > best.m)) best = { score: lo, m, v: +t, len: ok ? n : 0, gap, or: or && +(t.slice(0, or[0]) + or[1] + t.slice(or[0] + 1)), alone: L + R === 0, cut: n < 4 && (L > 3 || R > 3) }
+        for (let i = 0; i < n; i++) {
+          const c = mid - w / 2 + PITCH * (i + .5) + (n > 3 && i >= n - 3 ? COMMA : 0) - TW / 2; let q = -1, g = 0, q2 = -1, g2 = 0
+          for (let d = i ? 0 : 1; d < 10; d++) { const x = c + OFF[d], a = x | 0, f = x - a, v = at(a, y)[d] * (1 - f) + at(a + 1, y)[d] * f; if (v > q) { q2 = q; g2 = g; q = v; g = d } else if (v > q2) { q2 = v; g2 = d } }
+          t += g; lo = Math.min(lo, q); sum += q; if (q - q2 < gap) { gap = q - q2; or = [i, g2] }
+        }
+        const m = sum / n; if (!(per[n]?.m >= m)) per[n] = { v: +t, m, score: lo, len: n, gap, or: +(t.slice(0, or[0]) + or[1] + t.slice(or[0] + 1)), y, mid, w }
       }
     }
-    // alts＝更長、但不夠像的讀數：有的話就不能確定位數沒少讀
-    // alone＝兩側完全沒有字，位數就是確定的；cut＝有一側還有字，可能少讀一位，要使用者確認
-    return { v: best.v, score: best.cut ? 0 : best.score, gap: best.gap ?? 0, or: best.or, cut: best.cut, alts: best.alone ? [] : Object.values(per).filter(p => p.len > best.len && p.score > (p.len === 5 ? .7 : .5)).map(p => p.v) }
+    // 位數：每一位都夠像的裡面取最長的（中間那幾位單獨看也會很像）；都不夠像就取平均最像的
+    const all = Object.values(per), ok = all.filter(p => p.score > (p.len === 5 ? .82 : .68)); best = ok.length ? ok[ok.length - 1] : all.sort((a, b) => b.m - a.m)[0]
+    // cut＝緊鄰的左右還有字，可能少讀一位，要使用者確認；數字框剛好放 4 位，所以 4 位以上不用看
+    const ink = x0 => { let c = 0; for (let j = 4; j < TH - 3; j++) for (let i = 0; i < 6; i++) if ((o[(best.y + j) * 96 + Math.round(x0) + i] ?? 0) > lit) c++; return c }
+    const cut = best.len < 4 && (ink(best.mid - best.w / 2 - 8) > 3 || ink(best.mid + best.w / 2 + 2) > 3)
+    return { v: best.v, score: cut ? 0 : best.score, gap: best.gap, or: best.or, cut, alts: cut || !ok.length ? all.filter(p => p.len > best.len && p.score > .5).map(p => p.v) : [] }
   }
   // 一行數字（總戰力、需求）：位置和字級不固定，滑動找最長的一串
   function line(im, x, y, w, h, heights) {
@@ -122,7 +132,7 @@
         for (let i = 0; i < row.length; i++) {
           if (row[i][0] < .72) continue
           let t = '' + row[i][1], sum = row[i][0] - .5, lo = row[i][0], at = i
-          for (;;) { let q = null; for (let g = 15; g <= 25; g++) { const z = row[at + g]; if (z && z[0] > .72 && (!q || z[0] > q[0])) q = [z[0], z[1], at + g] } if (!q) break; t += q[1]; sum += q[0] - .5; lo = Math.min(lo, q[0]); at = q[2] }
+          for (;;) { let q = null; for (let g = 12; g <= 28; g++) { const z = row[at + g], e = z && g - PITCH - OFF[z[1]] + OFF[+t[t.length - 1]]; if (z && z[0] > .72 && Math.min(Math.abs(e), Math.abs(e - COMMA)) <= 2 && (!q || z[0] > q[0])) q = [z[0], z[1], at + g] } if (!q) break; t += q[1]; sum += q[0] - .5; lo = Math.min(lo, q[0]); at = q[2] }
           if (t[0] !== '0' && sum > mine.sum) mine = { v: +t, sum }
           if (t[0] !== '0' && sum > best.sum) best = { v: +t, score: lo, sum }
         }
@@ -135,12 +145,13 @@
 
   // ---- 組合 ----
   const EMPTY = 45, SURE = .85, GAP = .1
+  const dark = (im, r) => { const c = crop(im, r.x + r.w * .05, r.y + r.h * .05, r.w * .9, r.h * .55, 24, 12); let m = 0; for (const v of c.d) m += v / c.d.length; return m < EMPTY }
   function cell(im, r, units, faces) {
     if (r.x < -2 || r.y < -2 || r.x + r.w > im.width + 2 || r.y + r.h > im.height + 2) return null // 格子不在圖裡
-    const c = crop(im, r.x + r.w * .05, r.y + r.h * .05, r.w * .9, r.h * .55, 24, 12); let m = 0; for (const v of c.d) m += v / c.d.length
-    if (m < EMPTY && who(im, r, units, faces, [[0, 0]])[0].score < .4) return null // 空格是暗的；有些兵的圖也很暗，所以要再看像不像兵
-    let top = who(im, r, units, faces); if (top[0].score > .6 && top[0].score < .93) { const k = r.w / 95, z = { ...r, x: r.x + top[0].dx * k, y: r.y + top[0].dy * k }, t = who(im, z, units, faces); if (t[0].score > top[0].score) { top = t; r = z } } // 偏超過 2px 就再找一次
-    if (m < EMPTY && top[0].score < .6) return null // 真的兵 0.95 以上，空格 0.4 以下
+    const m = dark(im, r)
+    let top = who(im, r, units, faces, [[0, 0]]); if (m && top[0].score < .4) return null // 空格是暗的；有些兵的圖也很暗，所以要再看像不像兵
+    if (top[0].score < .9 || top[0].score - top[1].score < .2) top = who(im, r, units, faces); if (top[0].score > .6 && top[0].score < .93) { const k = r.w / 95, z = { ...r, x: r.x + top[0].dx * k, y: r.y + top[0].dy * k }, t = who(im, z, units, faces); if (t[0].score > top[0].score) { top = t; r = z } } // 偏超過 2px 就再找一次
+    if (m && top[0].score < .6) return null // 真的兵 0.95 以上，空格 0.4 以下
     // 數字對位置很敏感（偏 1px 就會認錯），預備部隊又比 GEO 偏左約 1px：每格用自己的部隊圖對準。
     // -.65、-.8＝對準時部隊圖本來就有的偏移；對不準（圖不像）就不動
     const face = faces[units.find(u => u.n === top[0].n).slug]; let go = { ...r }
@@ -157,19 +168,30 @@
   const FULL = im => [0, 31, 39, 23].map(d => (im.height - d) / 1080).concat(im.width / 1920).filter(s => s >= .5) // 低於 .5＝裁切圖，不是整個畫面
   // 需求讀到的數字不到總戰力 2/3 的一半＝讀錯（實例：37,419 的需求讀成 1）：總戰力驗算過就用算的，否則當成沒讀到，請使用者填
   const checkNeed = (need, w, match) => need.v >= w / 2 ? need : match ? { ...need, v: w, score: 1 } : { ...need, score: 0 }
-  const COMMON = [1, 4 / 3, 2, 5 / 6, 2 / 3]
-  // side＝null：自動分辨敵方／我方。同一倍率兩邊都找，先吻合的算；都不夠吻合才各讀一次，取兵種比較像的
-  function which(im) {
-    for (const s of [...FULL(im), ...COMMON]) { if (im.height / s < 200 || im.width / s < 345) continue; const [e, m] = ['enemy', 'mine'].map(d => findStrips(im, d, s, .6)[0]?.score ?? 0); if (Math.max(e, m) >= .985) return e > m ? 'enemy' : 'mine' }
-    return null
+  // 找標記的位置和倍率；side＝null 時敵我都找，取比較像的。真的標記倍率差 1% 內有 .97、差 3% 有 .9，不是標記的都在 .55 以下
+  function locate(im, side) {
+    let best = { score: 0, side, hits: [] }; const t0 = Date.now(), ratio = im.width / im.height
+    const go = (s, sides) => { if (im.height / s < 200 || im.width / s < 345) return; for (const d of sides) { const h = findStrips(im, d, s, .6).filter(p => p.score > .8); if ((h[0]?.score ?? 0) > best.score) best = { score: h[0].score, side: d, hits: h } } }
+    // 長寬比像螢幕的先當成整個遊戲畫面；裁切圖多半沒有縮放（1）；都不是就整段粗看，從最像的倍率開始仔細找
+    const both = side ? [side] : ['enemy', 'mine']
+    for (const s of [...(ratio > 1.5 && im.height > 700 ? FULL(im) : []), 1]) if (best.score <= .9) go(s, both)
+    if (best.score <= .9) {
+      const f = 2, w = im.width / f | 0, h = im.height / f | 0, base = { w, h, d: gray(crop(im, 0, 0, w * f, h * f, w, h)) }
+      const list = Array.from({ length: 37 }, (_, i) => .5 * 1.04 ** i).filter(s => im.height / s >= 200 && im.width / s >= 345).flatMap(s => both.map(d => [s, d, rough(base, f, d, s)])).sort((a, b) => b[2] - a[2])
+      for (const [s, d] of list) { if (best.score > .9 || Date.now() - t0 > LIMIT) break; go(s, [d]) }
+    }
+    if (best.hits.length) for (const step of [.02, .01, .004]) { if (best.score > .99) break; const s = best.hits[0].s; for (const v of [1 - step, 1 + step]) go(v * s, [best.side]) }
+    return best
   }
   // 倍率差 1%，離標記最遠的格子就偏 4px，數字會讀錯。用各格部隊圖的實際位移反推精確的倍率和位置
   const ART = { enemy: [-.0024, -.87, -.67], mine: [.0018, -.18, -.84] } // 部隊圖和格子座標（GEO）的固定偏差 [比例, x, y]，以 1080p 全螢幕截圖量得
   function fit(im, hits, side, units, faces) {
     const G = GEO[side], B = ART[side], s = hits[0].s, P = []
-    for (const h of hits) { if (P.length >= 6) break
+    for (const h of hits) {
       for (let j = 0; j < 2; j++) for (let i = 0; i < 4; i++) {
+        if (P.length >= 8) break
         const X = G.dx + i * G.px, Y = G.dy + j * G.py, R = { x: (h.x + X) * s, y: (h.y + Y) * s, w: G.w * s, h: G.h * s }, k = R.w / 95
+        if (dark(im, R)) continue // 空格不用找
         const a = who(im, R, units, faces, WIDE)[0]; if (a.score < .55) continue
         const [d, dx, dy] = peak(im, { ...R, x: R.x + a.dx * k, y: R.y + a.dy * k }, faces[units.find(u => u.n === a.n).slug]); if (d < .85) continue
         P.push([X * s, Y * s, (a.dx + dx) * k - (B[1] + B[0] * X) * s, (a.dy + dy) * k - (B[2] + B[0] * Y) * s])
@@ -188,26 +210,15 @@
     const [d, x, y] = b, mid = (l, r) => { const q = l - 2 * d + r; return q < 0 ? Math.max(-.5, Math.min(.5, (l - r) / (2 * q))) : 0 }
     return [d, x + mid(at(x - 1, y), at(x + 1, y)), y + mid(at(x, y - 1), at(x, y + 1))]
   }
-  const LIMIT = 8000 // 找不到標準大小時，每一邊最多仔細找幾毫秒
+  const LIMIT = 15000 // 找倍率最多幾毫秒
   function read(im, side, units, faces) {
-    if (!(side ??= which(im))) {
-      const fit = r => { const c = r.panels.flatMap(p => [...p.I, ...p.II]).filter(Boolean); return c.length ? c.reduce((s, x) => s + x.top[0].score, 0) / c.length : 0 }
-      const got = ['enemy', 'mine'].map(d => { try { return read(im, d, units, faces) } catch { return null } }).filter(r => r && fit(r) > .7).sort((a, b) => fit(b) - fit(a))[0]
-      if (!got) throw new Error('畫面裡找不到部隊。請開到遠征節點（敵方）或軍隊管理（我方）再讀一次'); return got
-    }
-    const TEAM = 224.3, G = GEO[side], top = h => h[0]?.score ?? 0; let hits = []
-    let t0 = Date.now(); const tryScales = (list, stop) => { for (const s of list) { if (Date.now() - t0 > LIMIT) return; if (im.height / s < 200 || im.width / s < 345) continue; const h = findStrips(im, side, s, .6).filter(p => p.score > .8); if (top(h) > top(hits)) hits = h; if (top(hits) >= stop) return } }
-    // 先當成全螢幕；不夠吻合（裁切過、視窗有標題列）再試常見解析度，最後才整段掃，掃到後細修倍率
-    tryScales(FULL(im), .985)
-    if (top(hits) < .985) {
-      tryScales(COMMON, .985)
-      if (top(hits) < .985) { tryScales(Array.from({ length: 28 }, (_, i) => .55 * 1.05 ** (27 - i)), 2) /* 大的先：比較快 */; t0 = Date.now() - LIMIT / 2; if (hits.length) for (const step of [.02, .008, .003]) { const s0 = hits[0].s; tryScales([1 - step, 1 + step].map(v => v * s0), 2) } }
-    }
-    if (!hits.length) throw new Error(side === 'enemy' ? '找不到敵方面板：請開到遠征節點，讓敵方 8 格都看得到' : '找不到我方面板：請開到軍隊管理畫面')
+    const at = locate(im, side), TEAM = 224.3; let hits = at.hits
+    if (!hits.length) throw new Error(side ? side === 'enemy' ? '找不到敵方面板：請開到遠征節點，讓敵方 8 格都看得到' : '找不到我方面板：請開到軍隊管理畫面' : '畫面裡找不到部隊。請開到遠征節點（敵方）或軍隊管理（我方）再讀一次')
+    side = at.side; const G = GEO[side]
     if (side === 'enemy') hits = hits.slice(0, 1); else hits.sort((a, b) => a.y - b.y)
     for (let t = 0; t < 2; t++) { const old = hits; hits = fit(im, hits, side, units, faces); if (Math.abs(hits[0].s / old[0].s - 1) < .002) break }
     const P = Object.fromEntries(units.map(u => [u.n, u.power]))
-    const rect = (h, dx, dy, i, j) => ({ x: (h.x + dx + i * G.px) * h.s, y: (h.y + dy + j * G.py) * h.s, w: G.w * h.s, h: G.h * h.s })
+    const rect = (h, dx, dy, i, j) => ({ x: (h.x + dx + i * G.px) * h.s, y: (h.y + dy + j * G.py) * h.s, w: G.w * h.s, h: G.h * h.s, font: G.font })
     // 我方四隊的間距固定。整個遊戲畫面時可由位置得知是第幾隊；裁切過的圖就當第一個是「你的軍隊」
     const whole = h => { const d = im.height / h.s - 1080; return d > -6 && d < 60 }
     const nth = h => { const y0 = whole(h) ? 132 + Math.max(0, im.height / h.s - 1080) : hits[0].y; return Math.round((h.y - y0) / TEAM) }
@@ -243,6 +254,7 @@
     if (side === 'mine') { // 預備部隊：在第一個面板右邊，同樣的格子，往下排
       const h = { ...hits[0], y: hits[0].y - panels[0].team * TEAM }, res = []
       for (let j = 0; j < 9; j++) res.push(...[0, 1, 2, 3].map(i => cell(im, rect(h, 61, G.dy, i, j), units, faces)))
+      if (!res.some(c => c?.top[0].score > .8)) res.length = 0 // 沒有一格像兵＝這個畫面右邊不是預備部隊（例如戰場、招募）
       while (res.length && !res[res.length - 1]) res.pop() // 部隊是連續排的：中間有缺＝被擋住了
       return { side, panels, reserve: res.filter(Boolean), gap: res.some(c => !c), guess: panels.length < 4 && !whole(hits[0]), hidden: [0, 1, 2, 3].filter(t => !panels.some(p => p.team === t)) } // hidden＝沒看到的隊伍（常是滑鼠提示框擋住）；gap＝預備部隊中間有缺；guess＝圖片裁切過，第幾隊是猜的
     }
