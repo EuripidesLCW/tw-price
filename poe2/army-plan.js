@@ -12,8 +12,8 @@
     backThrown: .8,             // 投擲型（射程有限）在後排；三場實戰比對
     byPower: .8,                // 編年史的生命和傷害是單次攻擊，沒有攻擊速度和範圍，直接用會低估遠程兵。所以往遊戲給的戰力拉 80%（0＝不修正）：遠程平均 ×2.2，近戰 ×.9，象龜 ×1。
                                 // 開源工具 VaalBattles 也這樣修（85%）。六場實戰：各場調好敵方強度後，單格誤差 .082 → .064，但進步大多來自第 6 場，還要更多實戰確認
-    foe: 1.65,                  // 挑陣型用的敵方強度（生命和傷害都乘）：每場不同，十四場反推約 .46、.53、.66、.67、.72、.79、.83、.87、1.22、1.24、1.29、1.29、1.32、2.16，取偏保守的值；同一批敵人重打兩次是 .83、.79，所以差異來自地圖或敵方組成，不是每次隨機
-    foeHigh: 2.2, foeMid: 1, foeLow: .5, // 顯示損失範圍用：最強、一般（十四場的中間值附近）、偏弱
+    foe: 1.65,                  // 挑陣型用的敵方強度（生命和傷害都乘）：每場不同，十五場反推約 .2、.46、.53、.66、.67、.72、.79、.83、.87、1.22、1.24、1.29、1.29、1.32、2.16，取偏保守的值；同一批敵人重打兩次是 .83、.79，所以差異來自地圖或敵方組成，不是每次隨機
+    foeHigh: 2.2, foeMid: 1, foeLow: .5, // 顯示損失範圍用：最強、一般（十五場的中間值附近）、偏弱
     walk: 3,                    // 進場順序：走 3 格的時間當成打掉一隊平均的敵人。沒有玩家移動速度和傷害的資料，這是估的；14 場敵人改成 2、4、8 試算，第一個目標有 12 場相同
     steps: 40,                  // 模擬長度；一步＝每個兵攻擊一次
   }
@@ -195,13 +195,18 @@
 
   // 玩家自己的進場順序：每一步挑「打掉牠能少死多少兵 ÷（打掉要花的力氣＋走過去的距離）」最高的一隊，打完從那一格接著算
   // 重生點固定在我方後排第 2、3 格中間（使用者 2026-12-30 回報）。座標：x＝第幾格，y＝我方後排 0、前排 1、敵方前排 2、後排 3
-  const SPAWN = [1.5, 0], spot = i => [col(i), 2 + row(i)]
+  // 第二個目標起：你走到之前就會被我方打光的不排（使用者第 15 場回報，打完第一隊時牠身後那隊已經死光），前排還擋著的也先不排牠身後那隊
+  // ponytail: 每打一隊當成過了 PACE 步，只有一場實戰可比（1、2 對得上，3 對不上）；有更多「走到時已經死了」的回報再調
+  const PACE = 2, SPAWN = [1.5, 0], spot = i => [col(i), 2 + row(i)]
   function route(my, foe, enemy, U, max = 4) {
     const out = [], left = foe.filter(Boolean), without = ids => clash(my, build(enemy.map((c, i) => ids.includes(i) ? null : c), U, true)).keep
     const work = d => d.life / Math.max(...my.filter(Boolean).map(a => hit(a, d, false)), .1), avg = left.reduce((s, d) => s + work(d), 0) / left.length
+    // 你打掉 ids 之後，過了幾步敵方還有哪幾隊站著（用一般的敵方強度）
+    const stand = (ids, n) => { const k = ASSUME.foe; try { ASSUME.foe = ASSUME.foeMid; return clash(my, build(enemy.map((c, i) => ids.includes(i) ? null : c), U, true), n).left[1].map(x => x > 0) } finally { ASSUME.foe = k } }
     let at = SPAWN, base = without([])
     while (left.length && out.length < max) {
-      const gone = out.map(o => o.i), rate = left.map(d => { const [x, y] = spot(d.i), keep = without([...gone, d.i]), far = Math.hypot(x - at[0], y - at[1]); return { i: d.i, n: d.u.n, q: d.q, far, keep, v: Math.max(keep - base, 0) / (work(d) / avg + far / ASSUME.walk) } }).sort((a, b) => b.v - a.v || a.far - b.far)
+      const gone = out.map(o => o.i), up = stand(gone, PACE * out.length), can = left.filter(d => !out.length || up[d.i] && !(row(d.i) && up[d.i - 4])); if (!can.length) break
+      const rate = can.map(d => { const [x, y] = spot(d.i), keep = without([...gone, d.i]), far = Math.hypot(x - at[0], y - at[1]); return { i: d.i, n: d.u.n, q: d.q, far, keep, v: Math.max(keep - base, 0) / (work(d) / avg + far / ASSUME.walk) } }).sort((a, b) => b.v - a.v || a.far - b.far)
       const t = rate[0]; if (out.length && !(t.v > 0)) break
       out.push({ ...t, gain: t.keep - base }); base = t.keep; at = spot(t.i); left.splice(left.findIndex(d => d.i === t.i), 1)
     }
@@ -235,7 +240,7 @@
       if (u.aura?.some(x => x[0] === 'aligned')) why.push('只加成同一直行'); else if (ds.length > 1 && g.length) why.push(`${ds.length} 疊都要打掉才會失效`)
       if (u.weak.length) why.push('怕' + u.weak.map(w => ({ fire: '火焰', cold: '冰冷', lightning: '閃電' }[w] || w)).join('、'))
       return { at: ds.map(d => d.i), n: u.n, q: ds.reduce((s, d) => s + d.q, 0), v: Math.max(gain, 0) / eff, why: why.join('，') || '輸出高' }
-    }).sort((a, b) => b.v - a.v), way = route(my, foe, input.enemy, U).map((t, j, a) => ({ ...t, why: [row(t.i) && foe[t.i - 4] && !a.slice(0, j).some(x => x.i === t.i - 4) ? '在後排，要先穿過前排' : '', targets.find(x => x.n === t.n).why].filter(Boolean).join('；') }))
+    }).sort((a, b) => b.v - a.v), way = route(my, foe, input.enemy, U).map((t, j) => ({ ...t, why: [!j && row(t.i) && foe[t.i - 4] ? '在後排，要先穿過前排' : '', targets.find(x => x.n === t.n).why].filter(Boolean).join('；') }))
     // 優先補的兵：花同樣黃金，換掉貢獻最小的一格，看哪種進步最多。自己陣營的堡壘招募便宜很多；別陣營只有前哨站價
     const price = u => Math.min(u.cost.atlas ?? Infinity, u.fac === input.fac ? u.cost.bastion ?? Infinity : Infinity)
     const slots = cells.map((c, i) => c ? i : -1).filter(i => i >= 0), empty = cells.map((c, i) => !c && i !== best.block ? i : -1).filter(i => i >= 0)
