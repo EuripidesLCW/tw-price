@@ -127,7 +127,7 @@ footer{color:var(--ink3); font-size:12.5px; padding:22px 0 40px}
     <p class="hint">上排 II 是後排，下排 I 是前排。點格子可以修改；紅框＝程式怕讀錯，格子下面會寫是兵種、數量還是階級不確定；和遊戲一樣就不用改，直接按「排陣」。</p>
     <div class="board" id="foe"></div>
     <div class="bar" style="margin-top:14px">
-      <label class="fld">需求戰力<input id="need" inputmode="numeric" placeholder="61,586" autocomplete="off"></label>
+      <label class="fld">需求戰力<input id="need" inputmode="numeric" placeholder="自動推算" autocomplete="off"></label>
       <div class="fld" role="group" aria-label="攻城兵器位置"><span>攻城兵器</span><span class="seg" id="siege"></span></div>
     </div>
   </section>
@@ -186,17 +186,18 @@ function draw(){
   $('see').hidden=!last||stale||!!job; // 底部列：排陣前看準備好沒，排完看結果重點
   $('sum').innerHTML=job?'排陣中…<small>約 5～30 秒，兵種越多越久</small>':!e?'還沒有敵方部隊':!p.length?'還沒有自己的部隊，或沒有勾選隊伍':stats(last&&!stale?after(last):before(p,e))+(un?`<small><button type="button" class="lk" id="fix">${un} 格請核對，點這裡逐格看</button></small>`:stale?'<small>資料改過了，按「排陣」重新計算</small>':'');
 }
+const need=()=>S.need||Math.floor(power(S.foe)*2/3); // 沒讀到需求就用敵方戰力的 2/3（看過的截圖都是）
 const stats=a=>`<dl class="st">${a.filter(Boolean).map(([k,v,s,c])=>`<div class="${c||''}"><dt>${k}</dt><dd>${esc(v)}${s?`<small>${esc(s)}</small>`:''}</dd></div>`).join('')}</dl>`;
 function before(p,e){
   const g={}; for(const c of p){ const k=c.n+c.rank; g[k]=(g[k]||0)+c.q*U[c.n].power; } // 同兵種同階級算一批；一批最少占一格，所以最多就是最強的 8 批
-  const max=Object.values(g).sort((a,b)=>b-a).slice(0,S.siege==='0'?8:7).reduce((a,b)=>a+b,0), foe=power(S.foe), short=S.need-max;
+  const max=Object.values(g).sort((a,b)=>b-a).slice(0,S.siege==='0'?8:7).reduce((a,b)=>a+b,0), foe=power(S.foe), short=need()-max;
   const [w,x]=[['火焰','fire'],['冰冷','cold'],['閃電','lightning']].map(([n,k])=>[n,power(S.foe.filter(c=>c&&U[c.n].weak.includes(k)))/foe]).sort((a,b)=>b[1]-a[1])[0];
-  return [['敵方戰力',num(foe),e+' 隊'],['最多能上場',num(max),'全部 '+num(power(p))],['需求',S.need?num(S.need):'沒填',S.need?short>0?'還差 '+num(short):'✓ 達得到':'不檢查達標',S.need&&(short>0?'no':'ok')],['敵方弱點',x>0?w:'沒有',x>0?`占 ${Math.round(x*100)}% 戰力`:''],['攻城兵器',{0:'不需要',auto:'要，位置幫我選',1:'後排第 2 格',2:'後排第 3 格'}[S.siege]]];
+  return [['敵方戰力',num(foe),e+' 隊'],['最多能上場',num(max),'全部 '+num(power(p))],[S.need?'需求':'需求（推算）',num(need()),short>0?'還差 '+num(short):'✓ 達得到',short>0?'no':'ok'],['敵方弱點',x>0?w:'沒有',x>0?`占 ${Math.round(x*100)}% 戰力`:''],['攻城兵器',{0:'不需要',auto:'要，位置幫我選',1:'後排第 2 格',2:'後排第 3 格'}[S.siege]]];
 }
 function after(r){
   const pc=x=>Math.round(x*100)+'%', nm=c=>(RK[c.rank]||'')+c.n, alive=new Set(r.cells.filter((c,i)=>c&&r.left[i]*c.q>=.5).map(nm)), dead=[...new Set(r.cells.filter(Boolean).map(nm))].filter(n=>!alive.has(n));
-  return [r.win?['打完剩',r.close?'最多 '+pc(r.range[1]):pc(r.range[0])+'～'+pc(r.range[1]),(r.close?'敵方偏強會輸，一般剩 ':'一般剩 ')+pc(r.remain),r.close?'no':'ok']:['模擬結果','打不贏',r.range[1]?`敵方偏弱才會贏，剩 ${pc(r.range[1])}`:'先補兵或換目標','no'],
-    ['陣容戰力',num(r.power),r.need?r.short?'還差 '+num(r.short):`✓ 需求 ${num(r.need)}`:'沒填需求',r.short?'no':''], ['敵方戰力',num(power(S.foe))],
+  return [r.close?[r.avoid?'不建議打':'可以打，有風險','剩約 '+pc(r.remain),`敵方比一般強 ${pc(r.edge-1)} 就會輸`,'no']:r.win?['打完剩',pc(r.range[0])+'～'+pc(r.range[1]),'一般剩 '+pc(r.remain),'ok']:['模擬結果','打不贏',r.range[1]?`敵方偏弱才會贏，剩 ${pc(r.range[1])}`:'先補兵或換目標','no'],
+    ['陣容戰力',num(r.power),r.short?`需求${r.est?'約':''} ${num(r.need)}，還差 ${num(r.short)}`:`✓ 需求${r.est?'約':''} ${num(r.need)}`,r.short?'no':''], ['敵方戰力',num(power(S.foe))],
     r.win&&['可能全滅',dead.slice(0,2).join('、')||'沒有',dead.length>2?`等 ${dead.length} 種`:'',dead.length?'no':''], r.route[0]&&['你先打',r.route[0].n,`敵方${POS(r.route[0].i)}`,'key'], r.block>=0&&['攻城兵器',POS(r.block)]];
 }
 let last=null, stale=false, job=null; // 排陣途中資料改了就中止，不顯示舊結果
@@ -230,10 +231,10 @@ $('run').onclick=()=>{
   const z=unsure(c=>c&&!c.q); if(z){ say('這一格的數量沒讀到，請先填。','bad'); return open_(...z); } // 數量 0 會被當成不存在
   const u=f=>JSON.stringify(new URL(f+'?v=__VER__',location.href).href), src=URL.createObjectURL(new Blob([`self.window=self;importScripts(${u('army-data.js')},${u('army-plan.js')});onmessage=e=>{try{postMessage({r:PoePlan.plan(e.data,POE2_ARMY.units),A:PoePlan.ASSUME})}catch(x){postMessage({e:x.message})}}`],{type:'text/javascript'}));
   const w=job=new Worker(src), end=m=>{ w.terminate(); URL.revokeObjectURL(src); job=null; $('err').hidden=!m; $('err').textContent=m||''; draw(); };
-  const foe=S.foe.slice();
-  w.onmessage=e=>{ stale=false; last=e.data.r||null; if(e.data.r) show(e.data.r,e.data.A,foe); end(e.data.e); if(e.data.r) $('result').scrollIntoView(); };
+  const foe=S.foe.slice(), est=!S.need;
+  w.onmessage=e=>{ stale=false; last=e.data.r||null; if(e.data.r) e.data.r.est=est, show(e.data.r,e.data.A,foe); end(e.data.e); if(e.data.r) $('result').scrollIntoView(); };
   w.onerror=()=>end('計算程式載入失敗，重新整理頁面再試一次。');
-  w.postMessage({enemy:S.foe,pool:pool(),need:S.need,siege:S.siege==='0'?null:S.siege==='auto'?'auto':+S.siege,fac:S.fac}); draw();
+  w.postMessage({enemy:S.foe,pool:pool(),need:need(),siege:S.siege==='0'?null:S.siege==='auto'?'auto':+S.siege,fac:S.fac}); draw();
 };
 const GUN='<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="24" r="4"/><circle cx="23" cy="24" r="4"/><path d="M5 20h22M11 20l5-9 5 9M16 11 26 4M16 11l-9 4"/></svg>';
 const POS=i=>(i<4?'前排':'後排')+'第 '+(i%4+1)+' 格';
@@ -242,8 +243,8 @@ function show(r,A,foe){
   const m=i=>i===r.block?`<div><div class="u sg">${GUN}攻城兵器</div></div>`:r.cells[i]?`<div><div class="u" style="cursor:default">${tile(r.cells[i])}</div><div class="nm">${esc(r.cells[i].n)}<small class="lf">約剩 ${num(Math.round(r.cells[i].q*r.left[i]))}</small></div></div>`:'<div><div class="u add" style="cursor:default;font-size:13px">空</div></div>';
   const rw=(a,g,l)=>[0,1,2,3].map(i=>g(a+i)).join('')+`<span class="rw">${l}</span>`, warn=t=>esc(t).replace(/⚠[^；]*/g,x=>`<span class="w">${x}</span>`);
   $('result').innerHTML=`<h2><i>4</i>建議陣型</h2><p class="note">相對較佳的排法。損失是模擬估計，只用 18 場實戰校準過，僅供參考。</p><div class="res"><div class="field"><p class="side">敵方（數字＝建議你自己先打的順序，金框是第一個）</p><div class="board">${rw(4,f,'II')}${rw(0,f,'I')}</div><div class="vs"></div><div class="board">${rw(0,m,'I')}${rw(4,m,'II')}<span class="born">▲ 你的重生點</span></div><p class="side" style="margin:8px 0 0">我方</p></div>
-  <div><p class="pw${r.short?' no':''}">陣容戰力 <b>${num(r.power)}</b>${r.need?` ／ 需求 ${num(r.need)}`:''}<small>${r.short?`還差 ${num(r.short)}，勾選的兵排滿也不夠。${r.fill.length?'最省的補法：'+r.fill.map(x=>`${esc(x.n)} ${num(x.q)} 個（約 ${num(x.q*x.gold)} 黃金）`).join('，或 '):''}`:r.need?'達標，多出 '+num(r.power-r.need):'沒有填需求，未檢查是否達標'}${r.otherBlock?`<br>攻城兵器放${POS(r.block)}${r.otherBlock.diff<.005?'，和另一格幾乎沒差':'比另一格好'}`:''}</small></p>
-  <p class="est${r.win&&!r.close?'':' no'}">${!r.win?(r.range[1]?`多半打不贏：只有敵方偏弱時會贏，約剩 ${Math.round(r.range[1]*100)}%。建議先補兵。`:'模擬打不贏。先補兵，或換一個目標。'):`估計打完剩 <b>${Math.round(r.range[0]*100)}%～${Math.round(r.range[1]*100)}%</b> 戰力${r.close?'。敵方偏強時會輸，建議先補兵':''}<br><small>敵方強度每場不同，一般約剩 ${Math.round(r.remain*100)}%；每格的「約剩」也是這個情況。</small>`}<br><small>不小心全軍陣亡也別急著離開：按重打鈕會回到開戰前，兵力全部還原，可以換陣型再試。</small></p>
+  <div><p class="pw${r.short?' no':''}">陣容戰力 <b>${num(r.power)}</b>${` ／ 需求${r.est?'約':''} ${num(r.need)}`}<small>${r.est?'畫面上沒讀到需求，用敵方戰力的 2/3 推算；不對的話請在上面填。<br>':''}${r.short?`還差 ${num(r.short)}，勾選的兵排滿也不夠。${r.fill.length?'最省的補法：'+r.fill.map(x=>`${esc(x.n)} ${num(x.q)} 個（約 ${num(x.q*x.gold)} 黃金）`).join('，或 '):''}`:'達標，多出 '+num(r.power-r.need)}${r.otherBlock?`<br>攻城兵器放${POS(r.block)}${r.otherBlock.diff<.005?'，和另一格幾乎沒差':'比另一格好'}`:''}</small></p>
+  <p class="est${r.win&&!r.close?'':' no'}">${!r.win?(r.range[1]?`多半打不贏：只有敵方偏弱時會贏，約剩 ${Math.round(r.range[1]*100)}%。建議先補兵。`:'模擬打不贏。先補兵，或換一個目標。'):r.close?`<b>${r.avoid?'不建議打，先補兵':'可以打，但有風險'}</b><br>敵方強度一般時約剩 ${Math.round(r.remain*100)}%；只要比一般強 ${Math.round(r.edge*100-100)}%，就會全軍覆沒。<br><small>${r.avoid?'實戰常遇到比這更強的敵人。':'實戰很少遇到這麼強的敵人。'}每格的「約剩」是敵方強度一般的情況。</small>`:`估計打完剩 <b>${Math.round(r.range[0]*100)}%～${Math.round(r.range[1]*100)}%</b> 戰力<br><small>敵方強度每場不同，一般約剩 ${Math.round(r.remain*100)}%；每格的「約剩」也是這個情況。</small>`}<br><small>不小心全軍陣亡也別急著離開：按重打鈕會回到開戰前，兵力全部還原，可以換陣型再試。</small></p>
   <h3>為什麼這樣排</h3><ul class="why">${[0,1,2,3,4,5,6,7].filter(i=>r.cells[i]).map(i=>`<li><b>${esc(r.cells[i].n)}</b><i>${POS(i)}</i><br>${warn(r.why[i].join('；'))}</li>`).join('')}</ul></div></div>
   <div class="trio"><div><h3>你的進場順序</h3><p class="note">從重生點（後排第 2、3 格中間）出發。戰場很亂，不用找得很準：找不到、或看起來快死光，就直接去下一個。</p><ol class="why go">${r.route.map(t=>`<li><b>${esc(t.n)}</b><i>敵方${POS(t.i)}・${num(t.q)}</i><br>${esc(t.why)}</li>`).join('')}</ol></div>
   <div><h3>優先補的兵</h3><p class="note">只比效果和價格，沒有算庫存。要塞的兵是按小時產出，先看買不買得到。</p><ul class="why">${r.recruit.map(t=>`<li><b>${esc(t.n)}</b><i>每個 ${num(t.gold)} 黃金</i><br>${esc(t.why)}</li>`).join('')||'<li>以這場來說，補兵幫助不大</li>'}</ul></div>
@@ -251,7 +252,7 @@ function show(r,A,foe){
   <details><summary>計算規則和假設</summary>
   <h4>查證過的規則（遊戲英文原文或實測）</h4><ul><li>剋弱點傷害 2 倍，遇到抗性減半。野獸怕閃電，人類大多怕火。</li><li>相鄰＝正前、後、左、右。</li><li>鼓舞（傷害 +50%）只加成同一直行，包含自己；同一橫排沒有。</li><li>「無形」＝承受物理傷害 -${Math.round((1-A.intangiblePhys)*100)}%。</li><li>老兵的生命和傷害 +50%，菁英 +100%，戰力數字不變。</li><li>吸血（每多一隊吸血部隊 +20%）只對我方有效，敵方沒有（官方 1.0.0b Hotfix 2）。</li><li>全軍陣亡後可以按鈕回到開戰前，兵力全部還原（官方 1.0.1）。打贏時陣亡的兵不會還。</li><li>終局的敵軍戰力最低 1,800（官方 1.0.0c Hotfix 5）。</li></ul>
   <h4>推測（遊戲沒寫，照截圖和實戰推算）</h4><ul><li>戰場箭頭是加成和被剋相抵後的結果：金色是優勢，紅色是同一直行對面有剋制牠的兵，每隊一個。沒有箭頭不代表沒有加成。</li><li>部隊先打同一直行：前排倒了接著打他身後那隊，整行倒了才打旁邊；說明寫明「打後排／打最遠」的照說明。</li><li>虹吸（生命減半）和鼓舞一樣只影響同一直行。灌注會把相鄰近戰的傷害變成該屬性，遇到抗性不倒扣。</li><li>編年史的生命和傷害沒算攻擊速度和範圍，直接用會低估遠程兵，所以強弱主要看遊戲給的戰力（開源工具 VaalBattles 也用類似的修正）。</li><li>需求戰力＝敵方總戰力的 2/3（目前看過的截圖都是）；讀到的需求明顯不合時，改用這個算。</li><li>進場順序：比較「開場就打掉這一隊，我方少死多少」，除以打掉牠的力氣和走過去的距離；打完再從那一格算下一個。估計你走到之前就會被自己的部隊打光的，和前排還擋著的後排，都不排進去，所以有時不到 4 個。沒有你的傷害和移動速度，也還看不出先打誰對結果的影響，請當參考。</li><li>沒有標明屬性的傷害都當成物理。</li><li>相同加成不疊加；提供加成或削弱的部隊死光，效果就消失；數量再少，活著就有完整效果，所以輔助兵常常只放 10 隻左右（巴哈玩家「T15 戰場圖 0 戰損」影片只放 1 隻，多放幾隻是怕牠被波及打死；使用者實戰 12 場，11 場全部存活，1 場因為隔壁那行先被打穿，10 隻剩 3 隻）。</li><li>玩家回報（官方沒公布）：派出超過敵方約 2 倍的戰力，下一場的敵軍會變強。</li><li>治療和盲信六翼天使的「重生」都當成多 ${Math.round((A.heal-1)*100)}% 生命；目眩當成對方一疊少 ${Math.round((1-A.daze)*100)}% 輸出；後排近戰照樣有 ${A.backMelee*100}% 輸出，後排投擲型 ${A.backThrown*100}%。</li><li>敵方的生命和傷害當成帳面的 ${A.foeLow}～${A.foeHigh} 倍（一般 ${A.foeMid}）：從 18 場實戰的損失反推，每場不同；同一批敵人重打兩次，反推是 0.83 和 0.79 倍，幾乎一樣。原因還不清楚，敵方兵種、玩家先打哪裡都可能有影響；帶「怪物傷害 +18%」的地圖反而最低（0.46 倍）。挑陣型時先求在 ${A.foe} 倍和 ${A.foeHigh} 倍都打得贏，再選死的兵最少的。</li></ul>
-  <h4>沒有算進去</h4><ul><li>屍體爆炸、復活屍體和蝗蟲：遊戲沒寫數值。敵方有邪教女巫、邪教占卜師、刺脊死靈法師或法里登疫源時，實際損失可能更高。</li><li>燃燒中的任務：Wiki 說敵方強度加倍，但沒寫畫面數字是否已經加倍，請保守看待。</li><li>攻城兵器的傷害，它也不算戰力。</li></ul></details>`;
+  <h4>沒有算進去</h4><ul><li>玩家佔領的據點（有寫「擁有者」）：規則和一般任務不同，校準用的 18 場裡沒有把握包含這種，結果更要保守看。據點戰力會隨時間升降（Wiki：每小時 +0.5%，相鄰每座敵方城堡 -1%，賽拉斯之印的血月會持續削弱），打之前重新讀一次。</li><li>屍體爆炸、復活屍體和蝗蟲：遊戲沒寫數值。敵方有邪教女巫、邪教占卜師、刺脊死靈法師或法里登疫源時，實際損失可能更高。</li><li>燃燒中的任務：Wiki 說敵方強度加倍，但沒寫畫面數字是否已經加倍，請保守看待。</li><li>攻城兵器的傷害，它也不算戰力。</li></ul></details>`;
   $('result').hidden=false; $('result').style.opacity='';
 }
 /* 讀取遊戲畫面：擷取 → Worker 辨識 → 填進格子。畫面不上傳、不保存 */

@@ -95,6 +95,7 @@
   // ---- 數字：15×20 的字型樣本；位距、千分位逗號、每個數字的樣本偏移（OFF）都是 65 格真實數字反推的，誤差平均 .06（以放大後的格子為準）----
   const TW = 15, TH = 20, PITCH = 16.05, COMMA = 7.83, OFF = [.2, -1.4, -.3, -1.1, -.3, -.5, .2, 1.4, 1.3, .5]
   const DIG = (() => { const a = new Int8Array(bytes(TM.digits).buffer), o = []; for (let d = 0; d < 10; d++) o.push(norm(a.slice(d * 300, d * 300 + 300))); return o })()
+  const red = c => { const o = new Float32Array(c.w * c.h); for (let i = 0; i < o.length; i++) o[i] = c.d[i * 3]; return o } // 紅字：戰力不夠時的需求
   const lum = c => { const o = new Float32Array(c.w * c.h); for (let i = 0; i < o.length; i++) o[i] = Math.min(c.d[i * 3], c.d[i * 3 + 1], c.d[i * 3 + 2]); return o }
   // 某個位置像 0～9 各多少
   function sims(o, W, H, x0, y0) { const v = new Float32Array(300); for (let j = 0; j < TH; j++) for (let i = 0; i < TW; i++) { const X = x0 + i, Y = y0 + j; v[j * TW + i] = X < 0 || X >= W || Y < 0 || Y >= H ? 0 : o[Y * W + X] } const z = norm(v); return DIG.map(t => { let s = 0; for (let i = 0; i < 300; i++) s += z[i] * t[i]; return s }) }
@@ -123,10 +124,10 @@
     return { v: best.v, score: cut ? 0 : best.score, gap: best.gap, or: best.or, cut, alts: cut || !ok.length ? all.filter(p => p.len > best.len && p.score > .5).map(p => p.v) : [] }
   }
   // 一行數字（總戰力、需求）：位置和字級不固定，滑動找最長的一串
-  function line(im, x, y, w, h, heights) {
+  function line(im, x, y, w, h, heights, ink = lum) {
     let best = { v: null, score: 0, sum: 0 }; const all = new Set()
     for (const dh of heights) { // dh＝數字實際高度；樣本裡的數字高約 18
-      let mine = { v: null, sum: 0 }; const k = 18 / dh, W = Math.round(w * k), H = Math.round(h * k), o = lum(crop(im, x, y, w, h, W, H))
+      let mine = { v: null, sum: 0 }; const k = 18 / dh, W = Math.round(w * k), H = Math.round(h * k), o = ink(crop(im, x, y, w, h, W, H))
       for (let yy = -2; yy <= H - TH + 2; yy++) {
         const row = []; for (let i = 0; i <= W - TW; i++) row.push(digitAt(o, W, H, i, yy))
         for (let i = 0; i < row.length; i++) {
@@ -230,7 +231,9 @@
         p.power = line(im, (h.x - 155) * h.s, (h.y - 31) * h.s, 105 * h.s, 24 * h.s, [8.6, 9, 9.3, 9.6].map(v => v * h.s))
         p.siege = Math.max(...[-1, 0, 1].flatMap(a => [-1, 0, 1].map(b => ncc(im, (h.x - 158 + a) * h.s, (h.y + 194 + b) * h.s, 54 * h.s, 18 * h.s, 54, 18, TM.siege)))) > .8
         const dy = p.siege ? 0 : -36 // 沒有攻城兵器那一行時的位置還沒有截圖可驗證，兩處都試
-        p.need = [0, dy].map(d => line(im, (h.x - 160) * h.s, (h.y + 226 + d) * h.s, 56 * h.s, 24 * h.s, [8.6, 9, 9.3, 9.6].map(v => v * h.s))).sort((a, b) => b.sum - a.sum)[0]
+        // 六位數比較寬，往左多看一點；戰力夠是白字，不夠是紅字；左邊多一個資源框時（玩家的要塞）整個右移 52
+        const got = [...new Set([0, dy])].flatMap(d => [0, 52].flatMap(dx => [lum, red].map(ink => line(im, (h.x - 170 + dx) * h.s, (h.y + 226 + d) * h.s, 66 * h.s, 24 * h.s, [8.6, 9, 9.3, 9.6].map(v => v * h.s), ink))))
+        p.need = { ...got.sort((a, b) => b.sum - a.sum)[0], all: got.flatMap(g => g.all) }
       } else p.power = line(im, (h.x - 70) * h.s, (h.y - 27) * h.s, 66 * h.s, 26 * h.s, [8.6, 9, 9.3, 9.6, 11.2, 11.6].map(v => v * h.s))
       const cs = [...p.I, ...p.II].filter(Boolean), total = () => cs.reduce((a, c) => a + c.q * (P[c.n] ?? 0), 0)
       p.sum = total()
@@ -245,7 +248,15 @@
         let fits = find(exact); if (!fits.length) fits = find(good)
         if (fits.length === 1) { cs.forEach((c, i) => { c.sure = c.known && c.q === fits[0][i]; if (c.q !== fits[0][i]) c.why = `數量：原本讀到 ${c.q}，依總戰力改的`; c.q = fits[0][i] }); p.sum = total(); p.match = true }
         else if (near(all, p.sum)) p.power.v = p.sum
-        else for (const c of cs) { c.sure = false; c.why ||= '加總和畫面上的總戰力不合，這隊有某一格讀錯' }
+        else { // 五位數在遊戲裡會折成兩行，只讀得到最後一位：剛好一格這樣就用總戰力反推，需求也吻合才算驗算過；其他情況整隊標紅
+          const v = p.power.v, odd = side === 'enemy' ? cs.filter(c => c.q < 10 && v - p.sum >= 9990 * (P[c.n] ?? 1e9)) : [], c = odd[0], q = c && (v - p.sum) / P[c.n] + c.q
+          if (odd.length === 1 && Number.isInteger(q) && q >= 1e4 && q < 1e5) {
+            c.q = q; c.sure = false; c.why = '數量：五位數折成兩行，用總戰力推算的'; p.sum = total()
+            // 其他格也要讀得清楚，而且換成另一種讀法就推不出五位數，才能確定是這格
+            const fits = n => Number.isInteger(n) && n >= 1e4 && n < 1e5
+            if (need.includes(want(v)) && cs.every(x => x === c || x.qs >= .75 && x.alts.every(y => !fits(q + (x.q - y) * P[x.n] / P[c.n])))) { p.match = true; for (const x of cs) x.sure = x.known }
+          } else for (const c of cs) { c.sure = false; c.why ||= '加總和畫面上的總戰力不合，這隊有某一格讀錯' }
+        }
       }
       if (p.match) { p.power.v = p.sum; const w = want(p.sum); if (need.includes(w) || near(need, w)) p.need = { ...p.need, v: w, score: 1 } } // 需求也可能漏讀一位
       if (p.need) p.need = checkNeed(p.need, want(p.power.v), p.match)

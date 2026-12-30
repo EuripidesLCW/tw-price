@@ -14,6 +14,7 @@
                                 // 開源工具 VaalBattles 也這樣修（85%）。六場實戰：各場調好敵方強度後，單格誤差 .082 → .064，但進步大多來自第 6 場，還要更多實戰確認
     foe: 1.65,                  // 挑陣型用的敵方強度（生命和傷害都乘）：每場不同，十八場反推約 .2、.2、.46、.53、.6、.66、.67、.72、.79、.83、.87、1.22、1.24、1.29、1.29、1.32、1.4、2.16，取偏保守的值；同一批敵人重打兩次是 .83、.79，所以差異來自地圖或敵方組成，不是每次隨機
     foeHigh: 2.2, foeMid: 1, foeLow: .5, // 顯示損失範圍用：最強、一般（十八場的中間值附近）、偏弱
+    foeOften: 1.4,              // 常見的上限：十八場有十七場在這以下；不到這個倍率就會輸的，不建議打
     walk: 3,                    // 進場順序：走 3 格的時間當成打掉一隊平均的敵人。沒有玩家移動速度和傷害的資料，這是估的；14 場敵人改成 2、4、8 試算，第一個目標有 12 場相同
     steps: 40,                  // 模擬長度；一步＝每個兵攻擊一次
   }
@@ -257,8 +258,10 @@
     const wins = r => r.left[0].some(x => x > 0) && r.left[1].every(x => !(x > 0)), k = ASSUME.foe
     const at = f => { try { ASSUME.foe = f; const r = clash(my, foe, 1000), l = cells.map((c, i) => c && !U[c.n].dies ? r.left[0][i] : 0); return { win: wins(r), left: l, remain: cells.reduce((s, c, i) => s + (c ? c.q * U[c.n].power * l[i] : 0), 0) / power } } finally { ASSUME.foe = k } } // dies＝戰鬥結束時死亡
     const hard = at(ASSUME.foeHigh), avg = at(ASSUME.foeMid), easy = at(ASSUME.foeLow), left = avg.left
+    // 會輸的那條線：敵方到幾倍就打不贏（一般會贏、最強會輸時才有）。人多的一方贏面會突然翻轉，所以說「強多少會輸」比說損失範圍有用
+    let edge = 0; if (avg.win && !hard.win) for (edge = ASSUME.foeMid + .05; edge < ASSUME.foeHigh && at(edge).win;) edge += .05
     return {
-      win: avg.win, close: avg.win && !hard.win, remain: avg.remain, range: [hard.win ? hard.remain : 0, easy.win ? easy.remain : 0],
+      win: avg.win, close: avg.win && !hard.win, edge, avoid: !avg.win || edge > 0 && edge <= ASSUME.foeOften + 1e-9, remain: avg.remain, range: [hard.win ? hard.remain : 0, easy.win ? easy.remain : 0],
       cells, power, need, short, block: best.block, score: res.score, left, maxPower: best.maxP,
       why: cells.map((c, i) => c ? [...(c.one ? [`只放 ${c.q} 隻，加成一樣完整`] : []), ...reasons(cells, i, my, foe, res.M, U)] : []), benched, targets: targets.slice(0, 3), route: way, recruit,
       fill: short ? units.filter(u => price(u) < Infinity && !u.dies).map(u => { const add = empty.length || cells.some(c => c && c.n === u.n && c.rank === 'regular') ? 0 : Math.min(...cells.filter(Boolean).map(c => c.q * U[c.n].power)), q = Math.ceil((short + add) / u.power); return { n: u.n, q, gold: price(u) } }).sort((a, b) => a.q * a.gold - b.q * b.gold).slice(0, 3) : [],
