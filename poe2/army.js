@@ -123,6 +123,18 @@
     const cut = best.len < 4 && (ink(best.mid - best.w / 2 - 8) > 3 || ink(best.mid + best.w / 2 + 2) > 3)
     return { v: best.v, score: cut ? 0 : best.score, gap: best.gap, or: best.or, cut, alts: cut || !ok.length ? all.filter(p => p.len > best.len && p.score > .5).map(p => p.v) : [] }
   }
+  // 五位數放不進數字框，遊戲會折成兩行、字縮小成 .855：10,611 → 上面「10,61」壓在框線上，下面「1」被切掉一半。
+  // 只讀得準上面四位；最後一位由總戰力決定（read()）
+  function wrapped(im, r) {
+    const k = r.w / 95, f = k * (r.font ?? 1) * .855, o = lum(crop(im, r.x + r.w / 2 - 24 * f, r.y + 66.5 * k - 9 * f - 9.6 * k, 48 * f, 18 * f, 96, 36)), w = PITCH * 4 + COMMA
+    const memo = new Map(), at = (x, y) => { const key = x * 100 + y; if (!memo.has(key)) memo.set(key, sims(o, 96, 36, x, y)); return memo.get(key) }; let best = { m: -1 }
+    for (let y = 2; y <= 14; y++) for (let mid = 42; mid <= 54; mid += .5) {
+      let t = '', sum = 0, lo = 1
+      for (let i = 0; i < 4; i++) { const c = mid - w / 2 + PITCH * (i + .5) + (i > 1 ? COMMA : 0) - TW / 2; let q = -1, g = 0; for (let d = i ? 0 : 1; d < 10; d++) { const x = c + OFF[d], a = Math.floor(x), v = at(a, y)[d] * (1 - x + a) + at(a + 1, y)[d] * (x - a); if (v > q) { q = v; g = d } } t += g; sum += q; lo = Math.min(lo, q) }
+      if (sum / 4 > best.m) best = { m: sum / 4, lo, v: +t }
+    }
+    return best
+  }
   // 一行數字（總戰力、需求）：位置和字級不固定，滑動找最長的一串
   function line(im, x, y, w, h, heights, ink = lum) {
     let best = { v: null, score: 0, sum: 0 }; const all = new Set()
@@ -158,12 +170,14 @@
     const face = faces[units.find(u => u.n === top[0].n).slug]; let go = { ...r }
     for (let t = 0; t < 3 && top[0].score >= .8; t++) { const [d, dx, dy] = peak(im, go, face), k = r.w / 95, ex = dx + .65, ey = dy + .8; if (d < .8) { go = { ...r }; break } go = { ...go, x: go.x + ex * k, y: go.y + ey * k }; if (Math.abs(ex) < 1 && Math.abs(ey) < 1) break }
     if (Math.abs(go.x - r.x) < r.w * .06 && Math.abs(go.y - r.y) < r.h * .06) r = go
-    const q = count(im, r)
+    const q = count(im, r), two = q.v < 10 || q.score < .6 ? wrapped(im, r) : null
+    // 實測：真的折行 .76 以上（縮到 .7 倍再壓縮 .6 左右），真的只有幾隻的 .42 以下
+    const wrap = !!two && two.m > .5 && two.lo > .35; if (wrap) Object.assign(q, { v: two.v * 10, score: two.m, gap: 0, cut: false, alts: Array.from({ length: 9 }, (_, i) => two.v * 10 + i + 1) })
     const [rk, rs, rsure] = units.find(u => u.n === top[0]?.n)?.ranked ? rank(im, r, faces) : ['regular', 1, true] // 編年史只有部分兵種有階級
     const known = top[0].score >= SURE && top[0].score - top[1].score >= GAP && rsure, solid = known && q.score >= .75 && q.gap >= .12 // known＝兵種和階級確定；solid＝數字也夠清楚（.75：真實截圖都在 .77 以上，太糊而讀錯的多半更低）
     // 給使用者看的原因：哪裡不確定、還可能是什麼
-    const why = [!(top[0].score >= SURE && top[0].score - top[1].score >= GAP) && `兵種：也可能是${top[1].n}`, !rsure && '階級：看不清楚左上角有幾個勾', q.v === null || q.score < .5 && !q.cut ? '數量：太模糊' : q.cut || q.alts.length ? '數量：可能少讀一位' : (q.score < .75 || q.gap < .12) && (q.or ? `數量：也可能是 ${q.or.toLocaleString('en-US')}` : '數量：不夠清楚')].filter(Boolean).join('；')
-    return { why, box: r, n: top[0]?.n ?? null, q: q.v, known, qg: q.gap, alts: q.alts, rank: rk, rs, top, qs: q.score, sure: solid && !q.alts.length }
+    const why = [wrap && '數量：五位數折成兩行，最後一位看不到，請核對', !(top[0].score >= SURE && top[0].score - top[1].score >= GAP) && `兵種：也可能是${top[1].n}`, !rsure && '階級：看不清楚左上角有幾個勾', !wrap && (q.v === null || q.score < .5 && !q.cut ? '數量：太模糊' : q.cut || q.alts.length ? '數量：可能少讀一位' : (q.score < .75 || q.gap < .12) && (q.or ? `數量：也可能是 ${q.or.toLocaleString('en-US')}` : '數量：不夠清楚'))].filter(Boolean).join('；')
+    return { why, wrap, box: r, n: top[0]?.n ?? null, q: q.v, known, qg: q.gap, alts: q.alts, rank: rk, rs, top, qs: q.score, sure: solid && !q.alts.length }
   }
   // 介面大小跟著遊戲畫面高度走。視窗模式擷取到的圖多了標題列、邊框，所以要扣掉常見的高度；差一點點沒關係，fit() 會校正
   const FULL = im => [0, 31, 39, 23].map(d => (im.height - d) / 1080).concat(im.width / 1920).filter(s => s >= .5) // 低於 .5＝裁切圖，不是整個畫面
@@ -172,13 +186,13 @@
   // 找標記的位置和倍率；side＝null 時敵我都找，取比較像的。真的標記倍率差 1% 內有 .97、差 3% 有 .9，不是標記的都在 .55 以下
   function locate(im, side) {
     let best = { score: 0, side, hits: [] }; const t0 = Date.now(), ratio = im.width / im.height
-    const go = (s, sides) => { if (im.height / s < 200 || im.width / s < 345) return; for (const d of sides) { const h = findStrips(im, d, s, .6).filter(p => p.score > .8); if ((h[0]?.score ?? 0) > best.score) best = { score: h[0].score, side: d, hits: h } } }
+    const go = (s, sides) => { if (im.height / s < 140 || im.width / s < 345) return; for (const d of sides) { const h = findStrips(im, d, s, .6).filter(p => p.score > .8); if ((h[0]?.score ?? 0) > best.score) best = { score: h[0].score, side: d, hits: h } } }
     // 長寬比像螢幕的先當成整個遊戲畫面；裁切圖多半沒有縮放（1）；都不是就整段粗看，從最像的倍率開始仔細找
     const both = side ? [side] : ['enemy', 'mine']
     for (const s of [...(ratio > 1.5 && im.height > 700 ? FULL(im) : []), 1]) if (best.score <= .9) go(s, both)
     if (best.score <= .9) {
       const f = 2, w = im.width / f | 0, h = im.height / f | 0, base = { w, h, d: gray(crop(im, 0, 0, w * f, h * f, w, h)) }
-      const list = Array.from({ length: 37 }, (_, i) => .5 * 1.04 ** i).filter(s => im.height / s >= 200 && im.width / s >= 345).flatMap(s => both.map(d => [s, d, rough(base, f, d, s)])).sort((a, b) => b[2] - a[2])
+      const list = Array.from({ length: 37 }, (_, i) => .5 * 1.04 ** i).filter(s => im.height / s >= 140 && im.width / s >= 345).flatMap(s => both.map(d => [s, d, rough(base, f, d, s)])).sort((a, b) => b[2] - a[2])
       for (const [s, d] of list) { if (best.score > .9 || Date.now() - t0 > LIMIT) break; go(s, [d]) }
     }
     if (best.hits.length) for (const step of [.02, .01, .004]) { if (best.score > .99) break; const s = best.hits[0].s; for (const v of [1 - step, 1 + step]) go(v * s, [best.side]) }
@@ -241,25 +255,18 @@
       // 驗算：總戰力吻合，或需求剛好是總戰力的 2/3（敵方；6 張截圖都是，無條件捨去）
       // near＝只漏讀頭尾一位（1 很細，37,071 會讀成 3707、7071）：單獨不算驗算過，只是不拿它來懷疑每一格
       const near = (all, t) => t >= 1e4 && all.some(v => { const a = String(v), b = String(t); return a.length === b.length - 1 && (b.startsWith(a) || b.endsWith(a)) }), want = t => Math.floor(t * 2 / 3)
+      const noise = v => v * 20 < p.sum; if (noise(p.power.v)) p.power = { ...p.power, score: 0, all: p.power.all.filter(v => !noise(v)) } // 比加總少兩位數以上＝沒截到總戰力，讀到的是雜訊（漏讀一位、或某一格多讀一位都不會差這麼多）
       const all = p.power.all, need = p.need?.all ?? [], exact = t => all.includes(t), good = t => exact(t) || t >= 1e4 && need.includes(want(t)) || near(all, t) && near(need, want(t))
       p.match = good(p.sum); if (p.match) { for (const c of cs) if (c.known) c.sure = true } // 總和吻合：數字等於驗算過，只看兵種和階級確不確定
       else if (all.length) { // 總和不符：換成較長的讀數試試，剛好一組吻合才採用，只標紅換過的；都不吻合就整隊標紅。總戰力沒讀到就維持各格自己的判斷
         const find = ok => { const fits = []; (function go(i, sum, pick) { if (fits.length > 1) return; if (i === cs.length) { if (sum && ok(sum)) fits.push(pick); return } for (const q of new Set([cs[i].q, ...cs[i].alts])) go(i + 1, sum + q * (P[cs[i].n] ?? 0), [...pick, q]) })(0, 0, []); return fits }
         let fits = find(exact); if (!fits.length) fits = find(good)
-        if (fits.length === 1) { cs.forEach((c, i) => { c.sure = c.known && c.q === fits[0][i]; if (c.q !== fits[0][i]) c.why = `數量：原本讀到 ${c.q}，依總戰力改的`; c.q = fits[0][i] }); p.sum = total(); p.match = true }
+        if (fits.length === 1) { cs.forEach((c, i) => { c.sure = c.known && (c.wrap || c.q === fits[0][i]); if (c.q !== fits[0][i] && !c.wrap) c.why = `數量：原本讀到 ${c.q}，依總戰力改的`; c.q = fits[0][i] }); p.sum = total(); p.match = true }
         else if (near(all, p.sum)) p.power.v = p.sum
-        else { // 五位數在遊戲裡會折成兩行，只讀得到最後一位：剛好一格這樣就用總戰力反推，需求也吻合才算驗算過；其他情況整隊標紅
-          const v = p.power.v, odd = side === 'enemy' ? cs.filter(c => c.q < 10 && v - p.sum >= 9990 * (P[c.n] ?? 1e9)) : [], c = odd[0], q = c && (v - p.sum) / P[c.n] + c.q
-          if (odd.length === 1 && Number.isInteger(q) && q >= 1e4 && q < 1e5) {
-            c.q = q; c.sure = false; c.why = '數量：五位數折成兩行，用總戰力推算的'; p.sum = total()
-            // 其他格也要讀得清楚，而且換成另一種讀法就推不出五位數，才能確定是這格
-            const fits = n => Number.isInteger(n) && n >= 1e4 && n < 1e5
-            if (need.includes(want(v)) && cs.every(x => x === c || x.qs >= .75 && x.alts.every(y => !fits(q + (x.q - y) * P[x.n] / P[c.n])))) { p.match = true; for (const x of cs) x.sure = x.known }
-          } else for (const c of cs) { c.sure = false; c.why ||= '加總和畫面上的總戰力不合，這隊有某一格讀錯' }
-        }
+        else if (!all.some(v => { const d = v - p.sum, z = cs.filter(c => c.wrap); return z.length > 1 && d >= 0 && d <= z.reduce((a, c) => a + 9 * P[c.n], 0) })) for (const c of cs) { c.sure = false; c.why ||= '加總和畫面上的總戰力不合，這隊有某一格讀錯' } // 兩格以上折行：只差在看不到的那幾位，只標紅那幾格
       }
       if (p.match) { p.power.v = p.sum; const w = want(p.sum); if (need.includes(w) || near(need, w)) p.need = { ...p.need, v: w, score: 1 } } // 需求也可能漏讀一位
-      if (p.need) p.need = checkNeed(p.need, want(p.power.v), p.match)
+      if (p.need) p.need = checkNeed(p.need, want(p.power.score ? p.power.v : p.sum), p.match)
       return p
     })
     if (side === 'mine') { // 預備部隊：在第一個面板右邊，同樣的格子，往下排
