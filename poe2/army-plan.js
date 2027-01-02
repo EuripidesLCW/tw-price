@@ -16,6 +16,7 @@
     foeHigh: 2.2, foeMid: 1, foeLow: .5, // 顯示損失範圍用：最強、一般（十八場的中間值附近）、偏弱
     foeOften: 1.4,              // 常見的上限：十八場有十七場在這以下；不到這個倍率就會輸的，不建議打
     walk: 3,                    // 進場順序：走 3 格的時間當成打掉一隊平均的敵人。沒有玩家移動速度和傷害的資料，這是估的；14 場敵人改成 2、4、8 試算，第一個目標有 12 場相同
+    revive: .8,                 // 詛咒黎明教團．戟兵打完後復活的比例（1.0.1 Hotfix 9 由 100% 降為 80%，官方說之後還會再改）
     steps: 40,                  // 模擬長度；一步＝每個兵攻擊一次
   }
   const RANK = { regular: 1, veteran: 1.5, elite: 2 }
@@ -129,12 +130,14 @@
     return slots.map(t => { if (t < 0) return null; const T = types[t]; if (T.one >= 0) return { n: T.n, rank: T.rank, q: T.q, t: T.one, one: true }
       const q = T.q - slots.reduce((s, x) => s + (types[x]?.one === t ? types[x].q : 0), 0), i = seen[t] = (seen[t] || 0) + 1, base = Math.floor(q / k[t]); return { n: T.n, rank: T.rank, q: base + (i <= q - base * k[t] ? 1 : 0), t } })
   }
+  // 打完實際剩下幾成：戰鬥結束時死亡的算全死；會復活的補回來
+  const keeps = (u, left) => u.dies ? 0 : u.keeps ? left + (1 - left) * ASSUME.revive : left
   const powerOf = (cells, U) => cells.reduce((s, c) => s + (c ? c.q * U[c.n].power : 0), 0)
 
   // 挑陣型：打得贏就比誰死的兵少（戰力計，結束時會死的兵算死），不比剩多少——剩多少會變成帶越多越好。打不贏才看 score
   function worth(my, foe) {
     const k = ASSUME.foe, ref = foe.reduce((s, x) => s + (x ? x.q * x.u.power : 0), 0) || 1
-    const at = f => { ASSUME.foe = f; const r = clash(my, foe, 1000); return r.left[1].some(x => x > 0) ? { score: clash(my, foe).score } : { win: 1, loss: my.reduce((s, x, i) => s + (x ? x.q * x.u.power * (x.u.dies ? 1 : 1 - r.left[0][i]) : 0), 0) / ref } }
+    const at = f => { ASSUME.foe = f; const r = clash(my, foe, 1000); return r.left[1].some(x => x > 0) ? { score: clash(my, foe).score } : { win: 1, loss: my.reduce((s, x, i) => s + (x ? x.q * x.u.power * (1 - keeps(x.u, r.left[0][i])) : 0), 0) / ref } }
     try { // 先求贏，再求敵方更強時也贏，最後才比死多少；1e3＝贏的一定排在輸的前面
       const a = at(k); if (!a.win) return a.score; const b = at(ASSUME.foeHigh)
       return b.win ? 2e3 - a.loss - b.loss : 1e3 - a.loss
@@ -189,7 +192,7 @@
     if (row(i) === 1 && !a.melee) out.push('遠程放後排，先由前排擋')
     if (!out.length) out.push(row(i) ? '提供戰力與輸出' : a.u.life / a.u.power >= 110 ? `耐打（每個生命 ${a.u.life.toLocaleString('en-US')}），負責擋前排` : '補滿前排，分攤傷害') // 77 種兵的生命÷戰力中位數是 92
     if (a.u.dies) out.push('⚠ 這種兵打完整批會死亡')
-    if (a.u.keeps) out.push('陣亡也不會從軍隊移除')
+    if (a.u.keeps) out.push(`陣亡後約 ${Math.round(ASSUME.revive * 100)}% 會復活，適合擋前面消耗`)
     const danger = en.filter(d => Math.max(M[1][d.i][i], ...el(d).map(e => hit(d, a, false, false, e))) >= 1.9); if (danger.length) out.push(`⚠ 被${list(danger.map(d => d.u.n))}剋制`)
     return out
   }
@@ -256,7 +259,7 @@
     const short = Math.max(0, need - power)
     // 打到分出勝負（評分只看 40 步）。敵方強度每場不同，分別算偏強、一般、偏弱
     const wins = r => r.left[0].some(x => x > 0) && r.left[1].every(x => !(x > 0)), k = ASSUME.foe
-    const at = f => { try { ASSUME.foe = f; const r = clash(my, foe, 1000), l = cells.map((c, i) => c && !U[c.n].dies ? r.left[0][i] : 0); return { win: wins(r), left: l, remain: cells.reduce((s, c, i) => s + (c ? c.q * U[c.n].power * l[i] : 0), 0) / power } } finally { ASSUME.foe = k } } // dies＝戰鬥結束時死亡
+    const at = f => { try { ASSUME.foe = f; const r = clash(my, foe, 1000), ok = wins(r), l = cells.map((c, i) => c ? ok || U[c.n].dies ? keeps(U[c.n], r.left[0][i]) : r.left[0][i] : 0); return { win: ok, left: l, remain: cells.reduce((s, c, i) => s + (c ? c.q * U[c.n].power * l[i] : 0), 0) / power } } finally { ASSUME.foe = k } }
     const hard = at(ASSUME.foeHigh), avg = at(ASSUME.foeMid), easy = at(ASSUME.foeLow), left = avg.left
     // 會輸的那條線：敵方到幾倍就打不贏（一般會贏、最強會輸時才有）。人多的一方贏面會突然翻轉，所以說「強多少會輸」比說損失範圍有用
     let edge = 0; if (avg.win && !hard.win) for (edge = ASSUME.foeMid + .05; edge < ASSUME.foeHigh && at(edge).win;) edge += .05
