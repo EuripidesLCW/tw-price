@@ -117,7 +117,7 @@ footer{color:var(--ink3); font-size:12.5px; padding:22px 0 40px}
       <p class="hint">截虛線框住的範圍就好，多截一點沒關係，整個螢幕也可以。敵我分兩次截、各貼一次。</p>
       <div class="egs">
         <figure><div class="cut"><img src="army-eg-enemy.webp?v=__VER__" width="369" height="296" alt="敵方範例：從敵方戰力到需求數字"></div><figcaption><b>第 1 張：敵方</b>從「敵方戰力」截到最下面的「需求」數字，8 格右邊的 II、I 也要在裡面。1080p 約 370×300。</figcaption></figure>
-        <figure><div class="cut"><img src="army-eg-mine.webp?v=__VER__" width="1151" height="944" alt="我方範例：整個軍隊管理視窗，沒有部隊的樣子"></div><figcaption><b>第 2 張：我方</b>整個軍隊管理視窗，左邊的軍隊和右邊的預備部隊要在同一張。只截預備部隊會讀不到。1080p 約 1150×940。（範例是空的，你的畫面會有部隊。）</figcaption></figure>
+        <figure><div class="cut"><img src="army-eg-mine.webp?v=__VER__" width="1151" height="944" alt="我方範例：整個軍隊管理視窗，沒有部隊的樣子"></div><figcaption><b>第 2 張：我方</b>整個軍隊管理視窗，左邊的軍隊和右邊的預備部隊要在同一張。只截預備部隊會讀不到。預備部隊要捲動的話，捲到下面再截一張貼上，會自動接起來。1080p 約 1150×940。（範例是空的，你的畫面會有部隊。）</figcaption></figure>
       </div>
     </details>
   </section>
@@ -134,7 +134,7 @@ footer{color:var(--ink3); font-size:12.5px; padding:22px 0 40px}
 
   <section class="step">
     <h2><i>3</i>我的部隊</h2>
-    <p class="hint">勾起來的隊伍才會拿來排。同兵種、同階級會合併計算。預備部隊沒有總戰力可以核對，請看一眼數量。</p>
+    <p class="hint">勾起來的隊伍才會拿來排。同兵種、同階級會合併計算。預備部隊沒有總戰力可以核對，請看一眼數量。超過 9 排要捲動時，捲到下面再讀一次，會自動接上。</p>
     <div id="teams"></div>
     <label class="fld" style="margin-top:12px">我的陣營<select id="fac"><option>卡魯</option><option>艾茲麥</option><option>馬拉克斯</option></select><small style="color:var(--ink3)">用來算補兵價格</small></label>
   </section>
@@ -160,6 +160,15 @@ const esc=s=>String(s??'').replace(/[&<>"]/g,c=>`&#${c.charCodeAt(0)};`), num=n=
 const TEAMS=['你的軍隊','阿瑟拉','范德洛斯','卡斯特里安','預備部隊'], RK={veteran:'老兵',elite:'菁英'}, KEY='poe2-army';
 const blank=()=>({foe:Array(8).fill(null), teams:TEAMS.map((n,i)=>({on:i===0||i===4,list:[]})), need:0, siege:'0', fac:'卡魯', ask:false, tot:0, old:{}, guess:''}); // ask＝需求沒讀到；tot＝畫面上的總戰力；old＝哪一邊可能讀到舊畫面；guess＝裁切圖，猜的隊伍
 // un＝辨識沒把握、待確認；shot＝遊戲畫面上那一格。經過選兵視窗確認就會拿掉 un
+// 預備部隊要捲動時分幾次讀：照絕對位置 at 接起來。左邊的軍隊、總排數、重疊的格子有一樣不同＝兵力變了，重新開始。ed＝使用者改過，不拿來比；del＝使用者刪掉的位置
+const same=(a,b)=>a.n===b.n&&a.q===b.q&&a.rank===b.rank||a.ed||b.ed||a.un||b.un, sameAll=(a,b)=>a.length===b.length&&a.every((c,i)=>same(c,b[i]));
+function joinReserve(t,list,r,armies){
+  const old=new Map(t.list.filter(c=>c.at!==undefined).map(c=>[c.at,c])), go=armies&&r.rows&&t.rows===r.rows&&list.every(c=>!old.has(c.at)||same(c,old.get(c.at))), m=go?old:new Map();
+  const del=go&&t.del||[]; for(const c of list){ if(del.includes(c.at)) continue; const o=m.get(c.at); if(!o||o.un&&!o.ed) m.set(c.at,c); }
+  const seen=[...new Set([...(go?t.seen:[]),...r.seen])], holes=[...new Set([...(go?t.holes:[]),...r.holes])].filter(i=>!m.has(i)), hand=go?t.list.filter(c=>c.at===undefined&&![...m.values()].some(o=>o.n===c.n&&o.rank===c.rank)):[]; // 手動加的，後來讀到同一種就用讀到的（預備部隊同兵種同階級只有一格）
+  Object.assign(t,{list:[...[...m.values()].sort((a,b)=>a.at-b.at),...hand],rows:r.rows,seen,holes,gap:holes.length>0,none:!r.reserve.length,del}); return go;
+}
+const unread=t=>t.list.length&&t.rows?Array.from({length:t.rows},(_,i)=>i).filter(i=>!t.seen.includes(i)):[];
 const clean=c=>c&&U[c.n]&&int(c.q)?{n:c.n,q:int(c.q),rank:U[c.n].ranked&&RK[c.rank]?c.rank:'regular'}:null;
 // 兵力每場都重新讀，不保存；只記住陣營和勾選的隊伍
 let S=blank(); try{ const o=JSON.parse(localStorage.getItem(KEY)); if(['卡魯','艾茲麥','馬拉克斯'].includes(o?.fac)) S.fac=o.fac; if(o?.on?.length===5) S.teams.forEach((t,i)=>{ t.on=!!o.on[i]; }); }catch{}
@@ -170,7 +179,7 @@ const cell=(c,attr,cls='')=>c?`<div><button type="button" class="u ${cls}${c.un?
 const power=a=>a.reduce((s,c)=>s+(c?c.q*U[c.n].power:0),0), pool=()=>S.teams.filter(t=>t.on).flatMap(t=>t.list);
 const unsure=(f=c=>c?.un)=>{ const i=S.foe.findIndex(f); if(i>=0) return [{foe:i},S.foe[i]]; for(const [t,x] of S.teams.entries()) if(x.on) for(const [j,c] of x.list.entries()) if(f(c)) return [{t,j},c]; return null; }; // 沒勾選的隊伍不用確認
 const off=(l,tot)=>tot&&power(l)!==tot, OLD='遊戲沒有送出新畫面，讀到的可能是舊的，請核對。', nEnemy=()=>[S.old.enemy&&OLD, S.ask&&!S.need&&'需求戰力讀不清楚，請自己填。', off(S.foe,S.tot)&&`敵方畫面上的總戰力是 ${num(S.tot)}，讀到的加起來是 ${num(power(S.foe))}，請核對每一格。`],
-  nMine=()=>[S.old.mine&&OLD, S.guess&&`圖片只有部分畫面，猜是「${S.guess}」，請核對。`, S.teams[4].on&&(S.teams[4].gap?'預備部隊中間有缺，可能被說明框擋住，把滑鼠移開再讀一次。':S.teams[4].none&&!S.teams[4].list.length&&'預備部隊讀到 0 隊；如果不是真的沒有，把滑鼠移開再讀一次。'),
+  nMine=()=>[S.old.mine&&OLD, S.guess&&`圖片只有部分畫面，猜是「${S.guess}」，請核對。`, S.teams[4].on&&(unread(S.teams[4]).length?`預備部隊共 ${S.teams[4].rows} 排，還沒讀到第 ${unread(S.teams[4]).map(i=>i+1).join('、')} 排。把預備部隊${unread(S.teams[4])[0]?'往下':'往上'}捲，再讀一次，會自動接上。`:S.teams[4].gap?'預備部隊中間有缺，可能被說明框擋住，把滑鼠移開再讀一次。':S.teams[4].none&&!S.teams[4].list.length&&'預備部隊讀到 0 隊；如果不是真的沒有，把滑鼠移開再讀一次。'),
   ...S.teams.map((t,i)=>!t.on?'':t.miss&&!t.list.length?`沒看到「${TEAMS[i]}」，可能被說明框擋住，把滑鼠移開再讀一次。`:off(t.list,t.tot)?`「${TEAMS[i]}」畫面上的總戰力是 ${num(t.tot)}，讀到的加起來是 ${num(power(t.list))}，請核對有沒有漏格。`:'')], notes=()=>[...nEnemy(),...nMine()].filter(Boolean).join(' ');
 const ready=()=>S.foe.some(Boolean)&&pool().length&&!unsure()&&!notes(); // 敵我都齊、沒有要確認的，才自動排陣
 $('siege').innerHTML=[['0','不需要'],['auto','幫我選'],['1','後排第 2 格'],['2','後排第 3 格']].map(([v,l])=>`<label><input type="radio" name="sg" value="${v}">${l}</label>`).join('');
@@ -214,8 +223,8 @@ function open_(a,c){ at=a; sel=c?.n??null; $('fq').value=''; $('ff').value=''; $
 $('fq').oninput=$('ff').onchange=grid; $('dq').oninput=sync; $('cancel').onclick=()=>$('dlg').close();
 $('grid').onclick=e=>{ const b=e.target.closest('[data-n]'); if(!b) return; sel=b.dataset.n; $('grid').querySelectorAll('[data-n]').forEach(x=>x.setAttribute('aria-pressed',x===b)); sync(); $('dq').focus(); };
 $('fq').onkeydown=e=>{ if(e.key==='Enter'&&!e.isComposing&&e.keyCode!==229){ e.preventDefault(); $('grid').querySelector('[data-n]')?.click(); } };
-const put=c=>{ if(at.foe!==undefined) S.foe[at.foe]=c; else { const l=S.teams[at.t].list; if(c) l[at.j]=c; else l.splice(at.j,1); } change(); };
-$('dlg').querySelector('form').onsubmit=e=>{ if(!sel||!int($('dq').value)){ e.preventDefault(); return; } const old=at.foe!==undefined?S.foe[at.foe]:S.teams[at.t].list[at.j]; put({...clean({n:sel,q:$('dq').value,rank:$('dr').value}),shot:old?.shot});
+const put=c=>{ if(at.foe!==undefined) S.foe[at.foe]=c; else { const t=S.teams[at.t], l=t.list, a=l[at.j]?.at; t.ed=true; if(c) l[at.j]=c; else{ l.splice(at.j,1); if(a!==undefined) (t.del??=[]).push(a); } } change(); };
+$('dlg').querySelector('form').onsubmit=e=>{ if(!sel||!int($('dq').value)){ e.preventDefault(); return; } const old=at.foe!==undefined?S.foe[at.foe]:S.teams[at.t].list[at.j]; put({...clean({n:sel,q:$('dq').value,rank:$('dr').value}),shot:old?.shot,at:old?.at,ed:true});
   if(old?.un){ const x=unsure(); if(x) setTimeout(()=>open_(...x)); else if(ready()) $('run').click(); else if(notes()) say(notes()+' 確定沒錯就按「排陣」。','bad'); } }; // 確認完一格，接著開下一格沒把握的；全部確認完就排陣
 $('sum').onclick=e=>{ if(e.target.id==='fix') open_(...unsure()); };
 $('del').onclick=()=>{ put(null); $('dlg').close(); };
@@ -271,16 +280,17 @@ async function readFrame(src,w,h,old){ // old＝可能是舊畫面
     if($('dlg').open) $('dlg').close(); // 視窗指向的是舊格子
     // 排過了再讀，就是新的一場：敵我都重來。例外：這一邊剛才有提醒要重讀，那是補讀同一場
     const redo=!$('result').hidden&&(r.side==='enemy'?nEnemy():nMine()).some(Boolean); if(!$('result').hidden&&!redo) wipe();
-    const take=v=>{ if(!v) return null; const b=v.box; t.width=114; t.height=Math.round(114*b.h/b.w); t.getContext('2d').drawImage(c,b.x,b.y,b.w,b.h,0,0,t.width,t.height); return {n:v.n,q:v.q||0,rank:U[v.n].ranked?v.rank:'regular',un:!v.sure||!v.q,why:v.why||'數量：沒讀到',shot:t.toDataURL('image/jpeg',.9)}; };
+    const take=v=>{ if(!v) return null; const b=v.box; t.width=114; t.height=Math.round(114*b.h/b.w); t.getContext('2d').drawImage(c,b.x,b.y,b.w,b.h,0,0,t.width,t.height); return {n:v.n,q:v.q||0,rank:U[v.n].ranked?v.rank:'regular',at:v.at,un:!v.sure||!v.q,why:v.why||'數量：沒讀到',shot:t.toDataURL('image/jpeg',.9)}; };
     if(r.side==='enemy'){
       const p=r.panels[0], ok=p.need?.v&&p.need.score>=.75; S.foe=[...p.I,...p.II].map(take); S.need=ok?p.need.v:0; S.ask=!ok; S.siege=p.siege?'auto':'0'; S.tot=p.power.score>=.75&&p.power.v||0;
     }else{
-      S.teams.forEach(t=>{ t.miss=false; }); for(const i of r.hidden) if(!r.guess) S.teams[i].miss=true; // 沒看到的隊伍保留這一場先前讀到的
+      const was=S.teams.map(t=>({...t})); S.teams.forEach(t=>{ t.miss=false; }); for(const i of r.hidden) if(!r.guess) S.teams[i].miss=true; // 沒看到的隊伍保留這一場先前讀到的
       S.guess=''; if(r.guess&&r.panels.length===1){ // 一隊一隊貼的裁切圖：兵種一樣就是同一隊，否則放進還空著的隊伍
         const p=r.panels[0], k=a=>a.map(c=>c.n).join(), me=k([...p.I,...p.II].filter(Boolean)), L=S.teams.slice(0,4), i=Math.max(0,[L.findIndex(t=>k(t.list)===me),L.findIndex(t=>!t.list.length)].find(i=>i>=0)??0); p.team=i; S.teams[i].on=true; S.guess=TEAMS[i]; }
       else if(r.guess) S.guess=r.panels.map(p=>TEAMS[p.team]).join('、');
-      for(const p of r.panels) if(S.teams[p.team]) Object.assign(S.teams[p.team],{list:[...p.I,...p.II].map(take).filter(Boolean),tot:p.power.score>=.75&&p.power.v||0});
-      if(r.reserve.length||!r.guess) Object.assign(S.teams[4],{list:r.reserve.map(take),gap:r.gap,none:!r.reserve.length});
+      for(const p of r.panels) if(S.teams[p.team]) Object.assign(S.teams[p.team],{list:[...p.I,...p.II].map(take).filter(Boolean),tot:p.power.score>=.75&&p.power.v||0,ed:false});
+      if(r.reserve.length||!r.guess) { const L=r.panels.map(p=>p.team).filter(i=>was[i]); // 上次被擋住、或使用者改過的隊伍不拿來比；接得起來就保留使用者改的
+        if(joinReserve(S.teams[4],r.reserve.map(take),r,L.every(i=>was[i].miss||was[i].ed||sameAll(was[i].list,S.teams[i].list)))) for(const i of L) if(was[i].ed) S.teams[i]=was[i]; }
     }
     S.old[r.side]=!!old;
     document.querySelector('.eg').open=false; change(); const n=notes(), go=ready()&&!redo;

@@ -75,21 +75,21 @@
     return best.sort((p, q) => q.score - p.score).slice(0, 3)
   }
 
-  // ---- 階級：左上角金色箭頭，用編年史的圖示比對（透明處以格子平均色填）----
-  function rank(im, r, faces) {
-    const k = r.w / 95, got = { veteran: -1, elite: -1 }
+  // ---- 階級：左上角金色箭頭，用編年史的圖示比對（透明處填這個兵種自己的圖：有些兵左上角本來就很亮）----
+  function rank(im, r, faces, face) {
+    const k = r.w / 95, got = { regular: -1, veteran: -1, elite: -1 }
     for (const n of [24, 25, 26]) {
+      const K = face.width / 95, bg = crop(face, 1.65 * K, 1.8 * K, n * K, n * K, n, n).d, plain = norm(bg)
       const N = n * n, marks = ['veteran', 'elite'].filter(m => faces['_' + m]).map(name => { const f = faces['_' + name], al = []; for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) al.push(f.data[((j + .5) * f.height / n | 0) * f.width * 4 + ((i + .5) * f.width / n | 0) * 4 + 3] / 255); return { name, al, t: crop(f, 0, 0, f.width, f.height, n, n).d } })
       for (let dy = -2; dy <= 3; dy++) for (let dx = -2; dx <= 3; dx++) {
-        const c = crop(im, r.x + (1 + dx) * k, r.y + (1 + dy) * k, n * k, n * k, n, n), m = [0, 0, 0]
-        for (let i = 0; i < N * 3; i++) m[i % 3] += c.d[i] / N
-        const a = norm(c.d)
-        for (const { name, al, t } of marks) { const b = norm(t.map((v, i) => v * al[i / 3 | 0] + m[i % 3] * (1 - al[i / 3 | 0]))); let d = 0; for (let i = 0; i < a.length; i++) d += a[i] * b[i]; if (d > got[name]) got[name] = d }
+        const c = crop(im, r.x + (1 + dx) * k, r.y + (1 + dy) * k, n * k, n * k, n, n)
+        const a = norm(c.d); let z = 0; for (let i = 0; i < a.length; i++) z += a[i] * plain[i]; if (z > got.regular) got.regular = z
+        for (const { name, al, t } of marks) { const b = norm(t.map((v, i) => v * al[i / 3 | 0] + bg[i] * (1 - al[i / 3 | 0]))); let d = 0; for (let i = 0; i < a.length; i++) d += a[i] * b[i]; if (d > got[name]) got[name] = d }
       }
     }
-    // 實測 16 張截圖、108 格：沒有勾的兩個分數都在 .49 以下；一個勾 .67 以上，比兩個勾高 .16 以上；兩個勾 .67 以上，比一個勾高 .18 以上。落在中間才請使用者確認
-    const e = got.elite - got.veteran, hi = Math.max(got.elite, got.veteran)
-    return hi > .56 ? [e > 0 ? 'elite' : 'veteran', hi, hi > .6 && Math.abs(e) > .08] : ['regular', hi, hi < .53]
+    // 沒有勾、一個勾、兩個勾三選一。實測 14 張截圖 172 格：最像的都比第二名高 .17 以上
+    const [a, b] = Object.entries(got).sort((p, q) => q[1] - p[1])
+    return [a[0], a[1] - b[1], a[1] > .6 && a[1] - b[1] > .1]
   }
 
   // ---- 數字：15×20 的字型樣本；位距、千分位逗號、每個數字的樣本偏移（OFF）都是 65 格真實數字反推的，誤差平均 .06（以放大後的格子為準）----
@@ -173,7 +173,7 @@
     const q = count(im, r), two = q.v < 10 || q.score < .6 ? wrapped(im, r) : null
     // 實測：真的折行 .76 以上（縮到 .7 倍再壓縮 .6 左右），真的只有幾隻的 .42 以下
     const wrap = !!two && two.m > .5 && two.lo > .35; if (wrap) Object.assign(q, { v: two.v * 10, score: two.m, gap: 0, cut: false, alts: Array.from({ length: 9 }, (_, i) => two.v * 10 + i + 1) })
-    const [rk, rs, rsure] = units.find(u => u.n === top[0]?.n)?.ranked ? rank(im, r, faces) : ['regular', 1, true] // 編年史只有部分兵種有階級
+    const [rk, rs, rsure] = units.find(u => u.n === top[0]?.n)?.ranked ? rank(im, r, faces, face) : ['regular', 1, true] // 編年史只有部分兵種有階級
     const known = top[0].score >= SURE && top[0].score - top[1].score >= GAP && rsure, solid = known && q.score >= .75 && q.gap >= .12 // known＝兵種和階級確定；solid＝數字也夠清楚（.75：真實截圖都在 .77 以上，太糊而讀錯的多半更低）
     // 給使用者看的原因：哪裡不確定、還可能是什麼
     const why = [wrap && '數量：五位數折成兩行，最後一位看不到，請核對', !(top[0].score >= SURE && top[0].score - top[1].score >= GAP) && `兵種：也可能是${top[1].n}`, !rsure && '階級：看不清楚左上角有幾個勾', !wrap && (q.v === null || q.score < .5 && !q.cut ? '數量：太模糊' : q.cut || q.alts.length ? '數量：可能少讀一位' : (q.score < .75 || q.gap < .12) && (q.or ? `數量：也可能是 ${q.or.toLocaleString('en-US')}` : '數量：不夠清楚'))].filter(Boolean).join('；')
@@ -225,6 +225,17 @@
     const [d, x, y] = b, mid = (l, r) => { const q = l - 2 * d + r; return q < 0 ? Math.max(-.5, Math.min(.5, (l - r) / (2 * q))) : 0 }
     return [d, x + mid(at(x - 1, y), at(x + 1, y)), y + mid(at(x, y - 1), at(x, y + 1))]
   }
+  // 預備部隊的捲軸（在部隊右邊）：長度＝看得到幾成，位置＝捲到哪裡。看得到的高度 VIEW、軌道都以 1080p 量得
+  // ponytail: 假設捲軸沒有最短長度限制（看過 12 排；真的有的話，排數會算少）
+  const VIEW = 847
+  function scroll(im, h) { // 回傳 { off 捲掉多少, rows 總共幾排 }；沒有捲軸回傳 null
+    const H = 858, W = 8, c = crop(im, (h.x + 474) * h.s, (h.y - 2) * h.s, W * h.s, H * h.s, W, H), on = []
+    for (let y = 0; y < H; y++) { let m = -99; for (let x = 0; x < W; x++) { const p = (y * W + x) * 3; m = Math.max(m, c.d[p + 1] - c.d[p + 2]) } on.push(m > 9) } // 捲軸是金色的（綠比藍多；旁邊的紅色花邊不會）
+    let a = 0, b = 0, s = 0, miss = 0; for (let y = 0; y < H; y++) { if (on[y]) { if (y - s + 1 - miss > b - a) { a = s; b = y + 1 } miss = 0 } else if (++miss > 6) s = y + 1 }
+    if (b - a < 40) return null
+    const all = VIEW * VIEW / (b - a), rows = Math.round((all + 7) / GEO.mine.py)
+    return { off: Math.max(0, (a - 1) * all / VIEW), rows, slack: 4 + 2 * all / VIEW }
+  }
   const LIMIT = 15000 // 找倍率最多幾毫秒
   function read(im, side, units, faces) {
     const at = locate(im, side), TEAM = 224.3; let hits = at.hits
@@ -270,11 +281,19 @@
       return p
     })
     if (side === 'mine') { // 預備部隊：在第一個面板右邊，同樣的格子，往下排
-      const h = { ...hits[0], y: hits[0].y - panels[0].team * TEAM }, res = []
-      for (let j = 0; j < 9; j++) res.push(...[0, 1, 2, 3].map(i => cell(im, rect(h, 61, G.dy, i, j), units, faces)))
+      // 超過 9 排會有捲軸：由捲軸算出畫面最上面是第幾排，每格記下它在整份名單的位置 at，捲動後再讀一次就能接起來
+      const h = { ...hits[0], y: hits[0].y - panels[0].team * TEAM }, res = [], bar = scroll(im, h), first = bar ? Math.ceil((bar.off - 6) / G.py) : 0
+      let dy = G.dy + (bar ? first * G.py - bar.off : 0); const row = j => [0, 1, 2, 3].map(i => rect(h, 61, dy, i, j))
+      if (bar) { // 捲軸 1px＝畫面好幾 px，用部隊圖對準
+        const at = dy; let top = [-1, at]; for (let d = 0; d <= bar.slack; d += 3) for (const e of d ? [-d, d] : [0]) { dy = at + e; const v = [...row(2), ...row(4)].reduce((a, r) => a + who(im, r, units, faces, [[0, 0]])[0].score, 0); if (v > top[0]) top = [v, dy] }
+        dy = top[1]
+      }
+      for (let j = 0; j < 9 && dy + j * G.py + G.h < VIEW + 6; j++) res.push(...row(j).map(r => cell(im, r, units, faces)))
       if (!res.some(c => c?.top[0].score > .8)) res.length = 0 // 沒有一格像兵＝這個畫面右邊不是預備部隊（例如戰場、招募）
-      while (res.length && !res[res.length - 1]) res.pop() // 部隊是連續排的：中間有缺＝被擋住了
-      return { side, panels, reserve: res.filter(Boolean), gap: res.some(c => !c), guess: panels.length < 4 && !whole(hits[0]), hidden: [0, 1, 2, 3].filter(t => !panels.some(p => p.team === t)) } // hidden＝沒看到的隊伍（常是滑鼠提示框擋住）；gap＝預備部隊中間有缺；guess＝圖片裁切過，第幾隊是猜的
+      const rows = res.length && bar ? bar.rows : 0, last = rows ? (rows - 1) * 4 : first * 4 // 最後一排後面可以是空的
+      while (res.length && !res[res.length - 1] && first * 4 + res.length > last + 1) res.pop() // 部隊是連續排的：中間有缺＝被擋住了
+      res.forEach((c, i) => { if (c) c.at = first * 4 + i }); const holes = res.flatMap((c, i) => c ? [] : [first * 4 + i])
+      return { side, panels, reserve: res.filter(Boolean), rows, holes, seen: rows ? Array.from({ length: Math.ceil(res.length / 4) }, (_, j) => first + j) : [], gap: holes.length > 0, guess: panels.length < 4 && !whole(hits[0]), hidden: [0, 1, 2, 3].filter(t => !panels.some(p => p.team === t)) } // hidden＝沒看到的隊伍（常是滑鼠提示框擋住）；gap＝預備部隊中間有缺（holes＝哪幾格）；rows＝總共幾排（0＝沒有捲軸，全都在畫面上）；seen＝這次讀到第幾排；guess＝圖片裁切過，第幾隊是猜的
     }
     return { side, panels }
   }
