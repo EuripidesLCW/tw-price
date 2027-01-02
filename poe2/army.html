@@ -128,7 +128,7 @@ footer{color:var(--ink3); font-size:12.5px; padding:22px 0 40px}
     <div class="board" id="foe"></div>
     <div class="bar" style="margin-top:14px">
       <label class="fld">需求戰力<input id="need" inputmode="numeric" placeholder="自動推算" autocomplete="off"></label>
-      <div class="fld" role="group" aria-label="攻城兵器位置"><span>攻城兵器</span><span class="seg" id="siege"></span></div>
+      <div class="fld" role="group" aria-label="攻城兵器"><span>攻城兵器</span><span class="seg" id="siege"></span></div>
     </div>
   </section>
 
@@ -182,7 +182,7 @@ const off=(l,tot)=>tot&&power(l)!==tot, OLD='遊戲沒有送出新畫面，讀�
   nMine=()=>[S.old.mine&&OLD, S.guess&&`圖片只有部分畫面，猜是「${S.guess}」，請核對。`, S.teams[4].on&&(unread(S.teams[4]).length?`預備部隊共 ${S.teams[4].rows} 排，還沒讀到第 ${unread(S.teams[4]).map(i=>i+1).join('、')} 排。把預備部隊${unread(S.teams[4])[0]?'往下':'往上'}捲，再讀一次，會自動接上。`:S.teams[4].gap?'預備部隊中間有缺，可能被說明框擋住，把滑鼠移開再讀一次。':S.teams[4].none&&!S.teams[4].list.length&&'預備部隊讀到 0 隊；如果不是真的沒有，把滑鼠移開再讀一次。'),
   ...S.teams.map((t,i)=>!t.on?'':t.miss&&!t.list.length?`沒看到「${TEAMS[i]}」，可能被說明框擋住，把滑鼠移開再讀一次。`:off(t.list,t.tot)?`「${TEAMS[i]}」畫面上的總戰力是 ${num(t.tot)}，讀到的加起來是 ${num(power(t.list))}，請核對有沒有漏格。`:'')], notes=()=>[...nEnemy(),...nMine()].filter(Boolean).join(' ');
 const ready=()=>S.foe.some(Boolean)&&pool().length&&!unsure()&&!notes(); // 敵我都齊、沒有要確認的，才自動排陣
-$('siege').innerHTML=[['0','不需要'],['auto','幫我選'],['1','後排第 2 格'],['2','後排第 3 格']].map(([v,l])=>`<label><input type="radio" name="sg" value="${v}">${l}</label>`).join('');
+$('siege').innerHTML=[['0','沒有'],['2','有（固定在後排第 3 格）']].map(([v,l])=>`<label><input type="radio" name="sg" value="${v}">${l}</label>`).join('');
 $('upd').textContent=D.updated+' 更新';
 
 function draw(){
@@ -201,7 +201,7 @@ function before(p,e){
   const g={}; for(const c of p){ const k=c.n+c.rank; g[k]=(g[k]||0)+c.q*U[c.n].power; } // 同兵種同階級算一批；一批最少占一格，所以最多就是最強的 8 批
   const max=Object.values(g).sort((a,b)=>b-a).slice(0,S.siege==='0'?8:7).reduce((a,b)=>a+b,0), foe=power(S.foe), short=need()-max;
   const [w,x]=[['火焰','fire'],['冰冷','cold'],['閃電','lightning']].map(([n,k])=>[n,power(S.foe.filter(c=>c&&U[c.n].weak.includes(k)))/foe]).sort((a,b)=>b[1]-a[1])[0];
-  return [['敵方戰力',num(foe),e+' 隊'],['最多能上場',num(max),'全部 '+num(power(p))],[S.need?'需求':'需求（推算）',num(need()),short>0?'還差 '+num(short):'✓ 達得到',short>0?'no':'ok'],['敵方弱點',x>0?w:'沒有',x>0?`占 ${Math.round(x*100)}% 戰力`:''],['攻城兵器',{0:'不需要',auto:'要，位置幫我選',1:'後排第 2 格',2:'後排第 3 格'}[S.siege]]];
+  return [['敵方戰力',num(foe),e+' 隊'],['最多能上場',num(max),'全部 '+num(power(p))],[S.need?'需求':'需求（推算）',num(need()),short>0?'還差 '+num(short):'✓ 達得到',short>0?'no':'ok'],['敵方弱點',x>0?w:'沒有',x>0?`占 ${Math.round(x*100)}% 戰力`:''],['攻城兵器',{0:'沒有',2:'後排第 3 格'}[S.siege]]];
 }
 function after(r){
   const pc=x=>Math.round(x*100)+'%', nm=c=>(RK[c.rank]||'')+c.n, alive=new Set(r.cells.filter((c,i)=>c&&r.left[i]*c.q>=.5).map(nm)), dead=[...new Set(r.cells.filter(Boolean).map(nm))].filter(n=>!alive.has(n));
@@ -243,7 +243,7 @@ $('run').onclick=()=>{
   const foe=S.foe.slice(), est=!S.need;
   w.onmessage=e=>{ stale=false; last=e.data.r||null; if(e.data.r) e.data.r.est=est, show(e.data.r,e.data.A,foe); end(e.data.e); if(e.data.r) $('result').scrollIntoView(); };
   w.onerror=()=>end('計算程式載入失敗，重新整理頁面再試一次。');
-  w.postMessage({enemy:S.foe,pool:pool(),need:need(),siege:S.siege==='0'?null:S.siege==='auto'?'auto':+S.siege,fac:S.fac}); draw();
+  w.postMessage({enemy:S.foe,pool:pool(),need:need(),siege:+S.siege||null,fac:S.fac}); draw();
 };
 const GUN='<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="24" r="4"/><circle cx="23" cy="24" r="4"/><path d="M5 20h22M11 20l5-9 5 9M16 11 26 4M16 11l-9 4"/></svg>';
 const POS=i=>(i<4?'前排':'後排')+'第 '+(i%4+1)+' 格';
@@ -252,7 +252,7 @@ function show(r,A,foe){
   const m=i=>i===r.block?`<div><div class="u sg">${GUN}攻城兵器</div></div>`:r.cells[i]?`<div><div class="u" style="cursor:default">${tile(r.cells[i])}</div><div class="nm">${esc(r.cells[i].n)}<small class="lf">約剩 ${num(Math.round(r.cells[i].q*r.left[i]))}</small></div></div>`:'<div><div class="u add" style="cursor:default;font-size:13px">空</div></div>';
   const rw=(a,g,l)=>[0,1,2,3].map(i=>g(a+i)).join('')+`<span class="rw">${l}</span>`, warn=t=>esc(t).replace(/⚠[^；]*/g,x=>`<span class="w">${x}</span>`);
   $('result').innerHTML=`<h2><i>4</i>建議陣型</h2><p class="note">相對較佳的排法。損失是模擬估計，只用 18 場實戰校準過，僅供參考。</p><div class="res"><div class="field"><p class="side">敵方（數字＝建議你自己先打的順序，金框是第一個）</p><div class="board">${rw(4,f,'II')}${rw(0,f,'I')}</div><div class="vs"></div><div class="board">${rw(0,m,'I')}${rw(4,m,'II')}<span class="born">▲ 你的重生點</span></div><p class="side" style="margin:8px 0 0">我方</p></div>
-  <div><p class="pw${r.short?' no':''}">陣容戰力 <b>${num(r.power)}</b>${` ／ 需求${r.est?'約':''} ${num(r.need)}`}<small>${r.est?'畫面上沒讀到需求，用敵方戰力的 2/3 推算；不對的話請在上面填。<br>':''}${r.short?`還差 ${num(r.short)}，勾選的兵排滿也不夠。${r.fill.length?'最省的補法：'+r.fill.map(x=>`${esc(x.n)} ${num(x.q)} 個（約 ${num(x.q*x.gold)} 黃金）`).join('，或 '):''}`:'達標，多出 '+num(r.power-r.need)}${r.otherBlock?`<br>攻城兵器放${POS(r.block)}${r.otherBlock.diff<.005?'，和另一格幾乎沒差':'比另一格好'}`:''}</small></p>
+  <div><p class="pw${r.short?' no':''}">陣容戰力 <b>${num(r.power)}</b>${` ／ 需求${r.est?'約':''} ${num(r.need)}`}<small>${r.est?'畫面上沒讀到需求，用敵方戰力的 2/3 推算；不對的話請在上面填。<br>':''}${r.short?`還差 ${num(r.short)}，勾選的兵排滿也不夠。${r.fill.length?'最省的補法：'+r.fill.map(x=>`${esc(x.n)} ${num(x.q)} 個（約 ${num(x.q*x.gold)} 黃金）`).join('，或 '):''}`:'達標，多出 '+num(r.power-r.need)}</small></p>
   <p class="est${r.win&&!r.close?'':' no'}">${!r.win?(r.range[1]?`多半打不贏：只有敵方偏弱時會贏，約剩 ${Math.round(r.range[1]*100)}%。建議先補兵。`:'模擬打不贏。先補兵，或換一個目標。'):r.close?`<b>${r.avoid?'不建議打，先補兵':'可以打，但有風險'}</b><br>敵方強度一般時約剩 ${Math.round(r.remain*100)}%；只要比一般強 ${Math.round(r.edge*100-100)}%，就會全軍覆沒。<br><small>${r.avoid?'實戰常遇到比這更強的敵人。':'實戰很少遇到這麼強的敵人。'}每格的「約剩」是敵方強度一般的情況。</small>`:`估計打完剩 <b>${Math.round(r.range[0]*100)}%～${Math.round(r.range[1]*100)}%</b> 戰力<br><small>敵方強度每場不同，一般約剩 ${Math.round(r.remain*100)}%；每格的「約剩」也是這個情況。</small>`}<br><small>不小心全軍陣亡也別急著離開：按重打鈕會回到開戰前，兵力全部還原，可以換陣型再試。</small></p>
   <h3>為什麼這樣排</h3><ul class="why">${[0,1,2,3,4,5,6,7].filter(i=>r.cells[i]).map(i=>`<li><b>${esc(r.cells[i].n)}</b><i>${POS(i)}</i><br>${warn(r.why[i].join('；'))}</li>`).join('')}</ul></div></div>
   <div class="trio"><div><h3>你的進場順序</h3><p class="note">從重生點（後排第 2、3 格中間）出發。戰場很亂，不用找得很準：找不到、或看起來快死光，就直接去下一個。</p><ol class="why go">${r.route.map(t=>`<li><b>${esc(t.n)}</b><i>敵方${POS(t.i)}・${num(t.q)}</i><br>${esc(t.why)}</li>`).join('')}</ol></div>
@@ -282,7 +282,7 @@ async function readFrame(src,w,h,old){ // old＝可能是舊畫面
     const redo=!$('result').hidden&&(r.side==='enemy'?nEnemy():nMine()).some(Boolean); if(!$('result').hidden&&!redo) wipe();
     const take=v=>{ if(!v) return null; const b=v.box; t.width=114; t.height=Math.round(114*b.h/b.w); t.getContext('2d').drawImage(c,b.x,b.y,b.w,b.h,0,0,t.width,t.height); return {n:v.n,q:v.q||0,rank:U[v.n].ranked?v.rank:'regular',at:v.at,un:!v.sure||!v.q,why:v.why||'數量：沒讀到',shot:t.toDataURL('image/jpeg',.9)}; };
     if(r.side==='enemy'){
-      const p=r.panels[0], ok=p.need?.v&&p.need.score>=.75; S.foe=[...p.I,...p.II].map(take); S.need=ok?p.need.v:0; S.ask=!ok; S.siege=p.siege?'auto':'0'; S.tot=p.power.score>=.75&&p.power.v||0;
+      const p=r.panels[0], ok=p.need?.v&&p.need.score>=.75; S.foe=[...p.I,...p.II].map(take); S.need=ok?p.need.v:0; S.ask=!ok; S.siege=p.siege?'2':'0'; S.tot=p.power.score>=.75&&p.power.v||0;
     }else{
       const was=S.teams.map(t=>({...t})); S.teams.forEach(t=>{ t.miss=false; }); for(const i of r.hidden) if(!r.guess) S.teams[i].miss=true; // 沒看到的隊伍保留這一場先前讀到的
       S.guess=''; if(r.guess&&r.panels.length===1){ // 一隊一隊貼的裁切圖：兵種一樣就是同一隊，否則放進還空著的隊伍
